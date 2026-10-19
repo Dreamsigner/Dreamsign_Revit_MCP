@@ -59,6 +59,8 @@ préalable des dimensions, types et hôtes.
 
 ## Développement
 
+Pour reprendre le projet, commencer par la [fiche de reprise](docs/PROJECT-STATUS.md).
+
 C#/.NET 10, WPF et installateur WiX/Burn. Lire [CONTRIBUTING.md](CONTRIBUTING.md)
 pour les commandes, [ARCHITECTURE.md](ARCHITECTURE.md) pour les composants et
 l’[index documentaire](docs/README.md) pour les guides spécialisés.

@@ -2,6 +2,7 @@
 
 | Document | Objet |
 |---|---|
+| [Reprendre le développement](PROJECT-STATUS.md) | État vérifié, décisions, points ouverts et formulation des demandes |
 | [Architecture](../ARCHITECTURE.md) | Composants, flux des requêtes et invariants |
 | [Contribuer](../CONTRIBUTING.md) | Tests, formatage et attentes pour une PR |
 | [Développement](DEVELOPMENT.md) | Compilation Revit, configuration et tests natifs |

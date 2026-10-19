@@ -1,5 +1,6 @@
 # Working in this repository
 
+Start with [project status](docs/PROJECT-STATUS.md) for the verified baseline and open issues.
 Read [ARCHITECTURE.md](ARCHITECTURE.md) for component boundaries and
 [CONTRIBUTING.md](CONTRIBUTING.md) for build, test and formatting commands.
 User documentation is in French; C# identifiers and test names are in English.
@@ -29,3 +30,7 @@ Write for users and contributors, not for a past chat. Record decisions and
 reproducible results; keep session transcripts and failed automation attempts
 in private local records. The [documentation index](docs/README.md) identifies
 current guides and historical records.
+
+Update docs/PROJECT-STATUS.md after a merge, release or decision that changes the
+continuation baseline. Keep machine-specific handoff notes in .local/CONTINUER.md
+(ignored by Git); never require that private file for another contributor.
