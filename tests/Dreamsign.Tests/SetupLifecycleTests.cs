@@ -16,7 +16,7 @@ public sealed class SetupLifecycleTests : IDisposable
     {
         var plugin = Path.Combine(directory, "plugin");
         Directory.CreateDirectory(plugin);
-        foreach (var file in new[] { "Dreamsign.Revit.dll", "Dreamsign.Contracts.dll", "Dreamsign.Desktop.dll", "Tomlyn.dll" })
+        foreach (var file in Installation.AddinFiles)
             File.WriteAllText(Path.Combine(plugin, file), "fixture");
         var exe = Path.Combine(directory, "Dreamsign.Revit.Mcp.exe");
         File.WriteAllText(exe, "fixture");

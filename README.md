@@ -45,6 +45,35 @@ Exemples : « Liste les niveaux sans modifier le modèle » ou « Prépare le pa
 des allèges de ces fenêtres à 0,80 m ». Commencer par le mode **Lecture seule**.
 Les dimensions sont en mètres et les surfaces en m².
 
+## Dreamsign Revit Code Mode
+
+Dreamsign Revit Code Mode est une autre façon de travailler, en cours de
+développement (non publiée en 0.6.0) : au lieu d’appeler des outils MCP,
+l’assistant écrit un court script C#, le complément l’exécute dans Revit contre
+le projet autorisé et seul ce que le script imprime revient dans la conversation.
+Les listes longues sont filtrées et comptées dans Revit, ce qui réduit fortement
+la consommation de tokens. Cette première phase est en **lecture seule** : toute
+modification du modèle est annulée et signalée.
+
+Avec **Claude Code** ou **Codex**, après avoir choisi le projet dans le panneau
+Dreamsign MCP, installer une fois le guide de l’assistant :
+
+```powershell
+& "C:\Program Files\DreamsignRevitMCP\0.6.0\Dreamsign.Revit.Mcp.exe" install-skill
+```
+
+La commande écrit `dreamsign-revit-code-mode\SKILL.md` dans `%USERPROFILE%\.claude\skills`
+(ou `%CLAUDE_CONFIG_DIR%\skills`) et dans `%USERPROFILE%\.codex\skills`
+(ou `%CODEX_HOME%\skills`). `--client Claude` ou `--client Codex` limite
+l’installation à un assistant ; `--skills-dir DOSSIER_ABSOLU` choisit un autre
+dossier pour cet assistant. Les exemples du guide utilisent le chemin complet de
+l’exécutable, sans modifier le `PATH`. Un guide différent déjà présent est
+sauvegardé en `SKILL.md.bak`. Relancer la commande après une mise à jour.
+
+Ensuite, poser simplement la question dans l’assistant, par exemple « Combien de
+murs par niveau ? ». L’assistant utilise `status`, `run FICHIER.csx` et
+`api [MOT]` ; chaque commande renvoie une ligne JSON.
+
 ## Limites
 
 La cible est vérifiée par titre et chemin complet ; changer d’onglet ne change

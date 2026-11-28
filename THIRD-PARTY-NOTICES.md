@@ -23,6 +23,10 @@ distributed in this repository or copied into the plugin package. A licensed
 local Revit 2027 installation is required. This is an independent project and
 does not imply endorsement by Autodesk or the MCP SDK maintainers.
 
+- **Microsoft.CodeAnalysis (Roslyn) 5.12.0**: Common, CSharp, Scripting.Common and
+  CSharp.Scripting, .NET Foundation and contributors; MIT license, same text as
+  `licenses/DOTNET-LICENSE.txt`. Used by the Revit add-in to compile Code Mode scripts.
+  Source: https://github.com/dotnet/roslyn
 - **Tomlyn 0.19.0**, copyright Alexandre Mutel: BSD 2-Clause, used for preserving
   and updating client TOML configuration. Source: https://github.com/xoofx/Tomlyn/tree/0.19.0
   License: `licenses/Tomlyn-BSD-2-Clause.txt`.

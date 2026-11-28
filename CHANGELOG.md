@@ -1,5 +1,14 @@
 # Historique des changements
 
+## Non publié
+
+### Ajouts
+- Dreamsign Revit Code Mode, mode lecture : `run FICHIER.csx` exécute un script C# dans Revit contre le projet autorisé et renvoie une sortie JSON compacte sur une ligne, plafonnée à 8 000 caractères (`--max-output` de 256 à 100 000). Compilation Roslyn hors du thread Revit ; exécution dans un groupe de transactions toujours annulé ; toute modification du modèle échoue (`WRITE_IN_READ_MODE`) et est annulée ; avertissements Revit renvoyés dans la sortie, jamais affichés.
+- Commandes `status` (cible, révision, jeton) et `api [MOT]` (signatures des aides de script).
+- Guide pour l’assistant : `skills/dreamsign-revit-code-mode/SKILL.md`, intégré au serveur.
+- Commande `install-skill [--client Claude|Codex|All] [--skills-dir DOSSIER]` : installe le guide pour Claude Code et Codex, avec le chemin absolu de l’exécutable dans les exemples de commandes ; sauvegarde `SKILL.md.bak` d’un guide différent, aucune écriture si le contenu est identique.
+- L’opération `run_script` n’est publiée dans aucun profil MCP.
+
 ## 0.6.0 — 18 octobre 2026
 
 ### Ajouts

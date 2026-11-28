@@ -100,23 +100,38 @@ namespace AstraRevitBridge
                                 id = req["request_id"]?.GetValue<string>() ?? "";
                                 if (!Operations.Contains(op))
                                     throw new ArgumentException("Unknown operation");
-                                SchemaValidator.Validate(req["arguments"] as JsonObject ?? new JsonObject(), ToolCatalog.Get(op).Schema);
-                                var job = new Job { Request = req, Expires = DateTime.UtcNow.AddSeconds(25) };
-                                handler.Pending = job;
-                                var raised = evt.Raise();
-                                if (raised != ExternalEventRequest.Accepted && raised != ExternalEventRequest.Pending)
-                                {
-                                    Interlocked.CompareExchange(ref handler.Pending, null, job);
-                                    throw new InvalidOperationException("Revit rejected ExternalEvent: " + raised);
-                                }
-                                var winner = await Task.WhenAny(job.Done.Task, Task.Delay(30000, ct));
-                                if (winner != job.Done.Task)
-                                {
-                                    Interlocked.CompareExchange(ref handler.Pending, null, job);
-                                    response = Error("TIMEOUT_OUTCOME_UNKNOWN", "Revit busy or operation still running. Read state before retrying a write.");
-                                }
+                                var arguments = req["arguments"] as JsonObject ?? new JsonObject();
+                                SchemaValidator.Validate(arguments, ToolCatalog.Get(op).Schema);
+                                var job = new Job { Request = req };
+                                var isScript = op == "run_script";
+                                // Scripts compile here, off the Revit thread; a compile error never raises the event.
+                                if (isScript)
+                                    deadline.CancelAfter(ScriptHost.PipeDeadlineBeforeCompileMs);
+                                var rejected = isScript ? ScriptHost.Prepare(arguments, job) : null;
+                                // Re-armed after compiling so the full Revit wait and the response always fit.
+                                if (isScript && rejected == null)
+                                    deadline.CancelAfter(ScriptHost.PipeDeadlineAfterCompileMs);
+                                if (rejected != null)
+                                    response = rejected;
                                 else
-                                    response = await job.Done.Task;
+                                {
+                                    job.Expires = DateTime.UtcNow.AddSeconds(25);
+                                    handler.Pending = job;
+                                    var raised = evt.Raise();
+                                    if (raised != ExternalEventRequest.Accepted && raised != ExternalEventRequest.Pending)
+                                    {
+                                        Interlocked.CompareExchange(ref handler.Pending, null, job);
+                                        throw new InvalidOperationException("Revit rejected ExternalEvent: " + raised);
+                                    }
+                                    var winner = await Task.WhenAny(job.Done.Task, Task.Delay(isScript ? ScriptHost.WaitMs : 30000, ct));
+                                    if (winner != job.Done.Task)
+                                    {
+                                        Interlocked.CompareExchange(ref handler.Pending, null, job);
+                                        response = Error("TIMEOUT_OUTCOME_UNKNOWN", "Revit busy or operation still running. Read state before retrying a write.");
+                                    }
+                                    else
+                                        response = await job.Done.Task;
+                                }
                             }
                             catch (Exception ex) { response = Error("INVALID_REQUEST", ex.Message); }
                             response["request_id"] = id;
@@ -148,7 +163,7 @@ namespace AstraRevitBridge
     }
     class Job
     {
-        public JsonObject Request; public DateTime Expires; public TaskCompletionSource<JsonObject> Done = new TaskCompletionSource<JsonObject>(TaskCreationOptions.RunContinuationsAsynchronously);
+        public JsonObject Request; public DateTime Expires; public object Script; public TaskCompletionSource<JsonObject> Done = new TaskCompletionSource<JsonObject>(TaskCreationOptions.RunContinuationsAsynchronously);
     }
     class Identity
     {
@@ -182,7 +197,7 @@ namespace AstraRevitBridge
                 if (DateTime.UtcNow > j.Expires)
                     throw new InvalidOperationException("Request expired before execution; no changes made");
                 Context = ui;
-                j.Done.TrySetResult(Dispatch(ui, j.Request));
+                j.Done.TrySetResult(Dispatch(ui, j.Request, j.Script));
             }
             catch (Exception e) { j.Done.TrySetResult(App.Error("REVIT_ERROR", e.Message)); }
             finally { Context = null; }
@@ -251,7 +266,7 @@ namespace AstraRevitBridge
                 return d.GetElement(new ElementId(id));
             return d.GetElement(str);
         }
-        static JsonObject Dispatch(UIApplication ui, JsonObject req)
+        static JsonObject Dispatch(UIApplication ui, JsonObject req, object script = null)
         {
             string op = Str(req, "operation");
             var a = req["arguments"]?.AsObject() ?? new JsonObject();
@@ -296,6 +311,8 @@ namespace AstraRevitBridge
                 throw new InvalidOperationException("NO_ACTIVE_DOCUMENT");
             if (op == "get_active_document")
                 return new JsonObject { ["success"] = true, ["document"] = d.Title, ["path"] = d.PathName, ["pid"] = Environment.ProcessId, ["bridge_version"] = ToolCatalog.Version, ["revision"] = Revision(d), ["document_token"] = Token(d), ["revit_version"] = ui.Application.VersionNumber, ["read_only"] = d.IsReadOnly, ["is_family"] = d.IsFamilyDocument, ["ui_available"] = App.PanelRegistered };
+            if (op == "run_script")
+                return ScriptHost.RunRead(ui, d, script, a);
             if (FeatureOperations.Contains(op))
                 return FeatureDispatch(ui, d, op, a);
             if (op == "get_project_info")

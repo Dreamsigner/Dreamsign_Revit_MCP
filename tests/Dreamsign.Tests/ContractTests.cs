@@ -11,7 +11,7 @@ public class ContractTests
     {
         var json = new JsonArray(ToolCatalog.ForProfile("workflow").Select(t => (JsonNode)t.ToJson()).ToArray()).ToJsonString();
         Assert.True(System.Text.Encoding.UTF8.GetByteCount(json) < 31232 * .6);
-        Assert.Equal(22, ToolCatalog.Commands.Count);
+        Assert.Equal(23, ToolCatalog.Commands.Count);
     }
     [Theory]
     [InlineData("inspection", 12)]
@@ -42,6 +42,25 @@ public class ContractTests
     {
         SchemaValidator.Validate(JsonNode.Parse("""{"filter":{"active_view":true,"family":"Window","box_min_m":[0,0,0],"box_max_m":[10,10,10],"predicates":[{"field":"height_m","op":"gt","value":2}]}}"""), ToolCatalog.Get("query_elements").Schema);
         SchemaValidator.Validate(JsonNode.Parse("""{"document_token":"t","ids":[1],"changes":{"sill_m":0.8}}"""), ToolCatalog.Get("modify_elements").Schema);
+    }
+
+    [Fact]
+    public void RunScriptIsNeverExposedThroughMcpProfiles()
+    {
+        foreach (var p in new[] { "inspection", "workflow", "modeling", "diagnostic", "full" })
+            Assert.DoesNotContain(ToolCatalog.ForProfile(p), t => t.Name == "run_script");
+        Assert.Contains("run_script", ToolCatalog.Commands);
+        Assert.Contains("run_script", ToolCatalog.CodeModeOperations);
+    }
+
+    [Fact]
+    public void RunScriptSchemaRejectsUnknownModeAndOversizedOutput()
+    {
+        var schema = ToolCatalog.Get("run_script").Schema;
+        SchemaValidator.Validate(new JsonObject { ["source"] = "1", ["mode"] = "read" }, schema);
+        Assert.Throws<ArgumentException>(() => SchemaValidator.Validate(new JsonObject { ["source"] = "1", ["mode"] = "apply" }, schema));
+        Assert.Throws<ArgumentException>(() => SchemaValidator.Validate(new JsonObject { ["source"] = "1", ["mode"] = "read", ["max_output"] = 100001 }, schema));
+        Assert.Throws<ArgumentException>(() => SchemaValidator.Validate(new JsonObject { ["source"] = "", ["mode"] = "read" }, schema));
     }
 
     [Fact]

@@ -69,6 +69,13 @@ public static class Program
         install     [--plugin-dir DIR] [--replace-existing] [--data-dir DIR]
         uninstall   [--data-dir DIR]                 Remove only this manifest
         catalog     [--profile PROFILE]              Print tools without Revit
+        Dreamsign Revit Code Mode:
+        run         FILE.csx [--max-output 256..100000] [--data-dir DIR]
+                                                     Run a C# script in Revit, read only
+        status      [--data-dir DIR]                 Target, revision and document token
+        api         [WORD]                           Print script helper signatures
+        install-skill [--client Claude|Codex|All] [--skills-dir ABSOLUTE_DIR]
+                                                     Install the assistant skill (default All)
         --help
 
         Default command: serve. Default profile: ASTRA_MCP_PROFILE or workflow.

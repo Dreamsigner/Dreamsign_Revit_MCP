@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <EmbeddedResource Include="tool-catalog.json" />
+    <EmbeddedResource Include="code-mode-api.txt" />
   </ItemGroup>
   <ItemGroup><PackageReference Include="Tomlyn" Version="0.19.0" /></ItemGroup>
 </Project>

@@ -18,10 +18,8 @@ public sealed class InstallationTests : IDisposable
     {
         var plugin = Path.Combine(directory, "input");
         Directory.CreateDirectory(plugin);
-        File.WriteAllText(Path.Combine(plugin, "Dreamsign.Revit.dll"), "test");
-        File.WriteAllText(Path.Combine(plugin, "Dreamsign.Contracts.dll"), "test");
-        File.WriteAllText(Path.Combine(plugin, "Dreamsign.Desktop.dll"), "test");
-        File.WriteAllText(Path.Combine(plugin, "Tomlyn.dll"), "test");
+        foreach (var file in Installation.AddinFiles)
+            File.WriteAllText(Path.Combine(plugin, file), "test");
         var manifests = Path.Combine(directory, "manifests");
         var data = Path.Combine(directory, "data & files");
         var result = Installation.Install(plugin, manifests, data);
@@ -35,6 +33,21 @@ public sealed class InstallationTests : IDisposable
         Assert.True(Installation.Uninstall(manifests, data)["removed"]!.GetValue<bool>());
         Assert.False(File.Exists(manifest));
         Assert.True(File.Exists(result["assembly"]!.GetValue<string>()));
+    }
+
+    [Fact]
+    public void InstallRequiresCodeModeAssemblies()
+    {
+        var plugin = Path.Combine(directory, "legacy");
+        Directory.CreateDirectory(plugin);
+        foreach (var file in new[] { "Dreamsign.Revit.dll", "Dreamsign.Contracts.dll", "Dreamsign.Desktop.dll", "Tomlyn.dll" })
+            File.WriteAllText(Path.Combine(plugin, file), "test");
+
+        var error = Assert.Throws<ArgumentException>(() => Installation.Install(plugin, Path.Combine(directory, "manifests"), Path.Combine(directory, "data")));
+
+        Assert.Contains("Dreamsign.Scripting.dll", error.Message);
+        Assert.Contains("Microsoft.CodeAnalysis.dll", Installation.AddinFiles);
+        Assert.Contains("Microsoft.CodeAnalysis.CSharp.Scripting.dll", Installation.AddinFiles);
     }
 
     [Fact]

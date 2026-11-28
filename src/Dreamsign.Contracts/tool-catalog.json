@@ -5269,5 +5269,39 @@
       "readOnlyHint": true,
       "openWorldHint": false
     }
+  },
+  {
+    "name": "run_script",
+    "description": "Code Mode only: run a C# script inside Revit and return its capped output. Never published in MCP profiles.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "source": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 204800
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "read"
+          ]
+        },
+        "max_output": {
+          "type": "integer",
+          "minimum": 256,
+          "maximum": 100000
+        }
+      },
+      "required": [
+        "source",
+        "mode"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
   }
 ]

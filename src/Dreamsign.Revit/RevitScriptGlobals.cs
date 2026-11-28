@@ -1,0 +1,103 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Autodesk.Revit.DB;
+using Autodesk.Revit.UI;
+using Dreamsign.Contracts;
+using Dreamsign.Scripting;
+
+namespace AstraRevitBridge
+{
+    /// <summary>Globals visible to a Code Mode script. Every helper checks the cooperative deadline set by the host.</summary>
+    public sealed class RevitScriptGlobals
+    {
+        private const int DeadlineCheckInterval = 256;
+
+        internal RevitScriptGlobals(UIDocument uiDoc, ScriptOutput output)
+        {
+            UiDoc = uiDoc;
+            Doc = uiDoc.Document;
+            Out = output;
+        }
+
+        public Document Doc
+        {
+            get;
+        }
+        public UIDocument UiDoc
+        {
+            get;
+        }
+        public ScriptOutput Out
+        {
+            get;
+        }
+
+        public double M(double meters)
+        {
+            CheckDeadline();
+            return UnitUtils.ConvertToInternalUnits(meters, UnitTypeId.Meters);
+        }
+
+        public double ToM(double internalLength)
+        {
+            CheckDeadline();
+            return UnitUtils.ConvertFromInternalUnits(internalLength, UnitTypeId.Meters);
+        }
+
+        public double ToM2(double internalArea)
+        {
+            CheckDeadline();
+            return UnitUtils.ConvertFromInternalUnits(internalArea, UnitTypeId.SquareMeters);
+        }
+
+        public IEnumerable<T> Elements<T>() where T : Element
+        {
+            CheckDeadline();
+            IEnumerable<T> query;
+            try
+            {
+                query = new FilteredElementCollector(Doc).OfClass(typeof(T)).Cast<T>();
+            }
+            catch (Autodesk.Revit.Exceptions.ArgumentException)
+            {
+                // Some API classes (Room, Area...) are not native filter classes; scan instances and types instead.
+                query = new FilteredElementCollector(Doc).WherePasses(new LogicalOrFilter(new ElementIsElementTypeFilter(false), new ElementIsElementTypeFilter(true))).OfType<T>();
+            }
+            return Guard(query);
+        }
+
+        public IEnumerable<Element> OfCategory(BuiltInCategory c)
+        {
+            CheckDeadline();
+            return Guard(new FilteredElementCollector(Doc).WhereElementIsNotElementType().OfCategory(c));
+        }
+
+        public Element ById(long id)
+        {
+            CheckDeadline();
+            return Doc.GetElement(new ElementId(id));
+        }
+
+        public string TestName(string s)
+        {
+            CheckDeadline();
+            var name = s ?? "";
+            return name.StartsWith(ToolCatalog.TestProjectPrefix, StringComparison.Ordinal) ? name : ToolCatalog.TestProjectPrefix + name;
+        }
+
+        /// <summary>Same check the compiler inserts into loops: throws <see cref="ScriptTimeoutException"/> past the host's deadline.</summary>
+        public void CheckDeadline() => ScriptDeadline.Check();
+
+        private IEnumerable<T> Guard<T>(IEnumerable<T> items)
+        {
+            var count = 0;
+            foreach (var item in items)
+            {
+                if (++count % DeadlineCheckInterval == 0)
+                    CheckDeadline();
+                yield return item;
+            }
+        }
+    }
+}

@@ -21,13 +21,22 @@ public sealed class NamedPipeTransport(TimeSpan? responseTimeout = null) : IBrid
         catch (IOException) { return []; }
         catch (UnauthorizedAccessException) { return []; }
     }
+    /// <summary>Size of the pipe request this transport would send, including the line terminator.</summary>
+    public static int EncodedRequestBytes(string operation, JsonObject arguments, BridgeTarget target)
+        => Encode(operation, arguments, target, Guid.Empty.ToString("D")).Length;
+
+    private static byte[] Encode(string operation, JsonObject arguments, BridgeTarget target, string id)
+    {
+        var request = new JsonObject { ["operation"] = operation, ["arguments"] = arguments.DeepClone(), ["request_id"] = id, ["expected_document"] = target.Document, ["expected_document_path"] = target.Path };
+        return Encoding.UTF8.GetBytes(request.ToJsonString() + "\n");
+    }
+
     public async Task<JsonObject> SendAsync(string operation, JsonObject arguments, BridgeTarget target, CancellationToken cancellationToken = default)
     {
         if (target.Pid is not > 0)
             throw new ArgumentException("Explicit PID required for pipe transport");
         var id = Guid.NewGuid().ToString("D");
-        var request = new JsonObject { ["operation"] = operation, ["arguments"] = arguments.DeepClone(), ["request_id"] = id, ["expected_document"] = target.Document, ["expected_document_path"] = target.Path };
-        var bytes = Encoding.UTF8.GetBytes(request.ToJsonString() + "\n");
+        var bytes = Encode(operation, arguments, target, id);
         if (bytes.Length > ToolCatalog.RequestBytes)
             throw new ArgumentException("Request exceeds 256 KiB");
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);

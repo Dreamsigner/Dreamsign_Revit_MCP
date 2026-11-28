@@ -16,6 +16,33 @@ ajouter `-p:RevitDirectory=CHEMIN_ABSOLU`. Les DLL Autodesk ne sont pas copiées
 dans la distribution. Le serveur et les tests hors Revit restent indépendants
 de cette installation.
 
+## Dreamsign Revit Code Mode
+
+Le complément référence `Dreamsign.Scripting`, seul projet qui dépend de Roslyn
+(`Microsoft.CodeAnalysis.CSharp.Scripting`). Server et Contracts n’en dépendent pas ;
+`ArchitectureTests` le vérifie. La compilation du complément copie
+`Dreamsign.Scripting.dll` et les quatre `Microsoft.CodeAnalysis*.dll` dans
+`src/Dreamsign.Revit/bin/Release/net10.0-windows`. Pour préparer la distribution
+avec le complément :
+
+```text
+dotnet build src/Dreamsign.Revit -c Release --no-restore
+dotnet publish src/Dreamsign.Server -c Release --no-restore -p:IncludeRevitAddin=true -o DOSSIER
+```
+
+Le dossier `addin` produit contient ces DLL ; `install` refuse un dossier qui ne les
+contient pas. Les tests hors Revit couvrent la compilation, le plafond de sortie et
+la ligne de commande (`ScriptingTests`, `CodeModeCommandTests`). L’exécution dans
+Revit (groupe annulé, chargement de Roslyn par Revit 2027) exige une vérification
+native autorisée sur un modèle `Dreamsign_MCP_`.
+
+Le guide de l’assistant, `skills/dreamsign-revit-code-mode/SKILL.md`, est la seule
+source : `Dreamsign.Server` l’intègre comme ressource et `install-skill` l’écrit
+dans le dossier de compétences de Claude Code ou de Codex en remplaçant
+`Dreamsign.Revit.Mcp.exe` par le chemin absolu de l’exécutable
+(`SkillInstallationTests`). Pour essayer la commande sans toucher aux dossiers
+personnels, passer `--client Claude --skills-dir DOSSIER_ABSOLU_TEMPORAIRE`.
+
 ## Tests natifs
 
 Utiliser exclusivement un projet enregistré préfixé `Dreamsign_MCP_`, avec le

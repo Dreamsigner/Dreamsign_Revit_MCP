@@ -9,8 +9,39 @@ public static class Commands
     public static async Task<int> RunAsync(CommandOptions options, StateStore store)
     {
         JsonNode result;
+        var singleLine = false;
         switch (options.Command)
         {
+            case "run":
+                singleLine = true;
+                int maxOutput;
+                try
+                {
+                    maxOutput = CodeModeCommands.ParseMaxOutput(options.Values.GetValueOrDefault("max-output"));
+                }
+                catch (ArgumentException e)
+                {
+                    result = ToolCatalog.Error("INVALID_ARGUMENTS", e.Message);
+                    break;
+                }
+                var codeMode = new BridgeRuntime(store, new NamedPipeTransport(CodeModeCommands.ClientTimeout), ToolCatalog.CodeModeOperations);
+                result = (await CodeModeCommands.RunAsync(options.Require("file"), maxOutput, codeMode, CancellationToken.None)).Result;
+                break;
+            case "status":
+                result = await CodeModeCommands.StatusAsync(new BridgeRuntime(store, new NamedPipeTransport(), ToolCatalog.CodeModeOperations), CancellationToken.None);
+                singleLine = true;
+                break;
+            case "api":
+                var signatures = CodeModeCommands.Api(options.Values.GetValueOrDefault("word")).Split('\n', StringSplitOptions.RemoveEmptyEntries);
+                result = new JsonObject { ["success"] = true, ["signatures"] = new JsonArray(signatures.Select(s => (JsonNode)s).ToArray()) };
+                singleLine = true;
+                break;
+            case "install-skill":
+                result = SkillInstallation.Run(options.Values.GetValueOrDefault("client"), options.Values.GetValueOrDefault("skills-dir"),
+                    Path.Combine(AppContext.BaseDirectory, "Dreamsign.Revit.Mcp.exe"), Environment.GetEnvironmentVariable,
+                    Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
+                singleLine = true;
+                break;
             case "migrate-user":
                 UserMigration.RequireStandardUser();
                 var sharedServer = LocalSettings.MachineServer() ?? throw new InvalidOperationException("Installez d’abord la version commune à l’ordinateur.");
@@ -67,7 +98,7 @@ public static class Commands
             default:
                 throw new ArgumentException("Unknown command");
         }
-        Console.WriteLine(result.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
-        return result is JsonObject obj && obj["success"]?.GetValue<bool>() == false ? 1 : 0;
+        Console.WriteLine(singleLine ? CodeModeCommands.ToLine(result) : result.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+        return CodeModeCommands.ExitCode(result);
     }
 }
