@@ -3,9 +3,17 @@ using Dreamsign.Contracts;
 
 namespace Dreamsign.Server;
 
-public sealed class BridgeRuntime(StateStore store, IBridgeTransport transport, string profile)
+public sealed class BridgeRuntime(StateStore store, IBridgeTransport transport, IReadOnlyCollection<string> operations)
 {
-    private readonly HashSet<string> allowed = ToolCatalog.ForProfile(profile).Select(t => t.Name).ToHashSet(StringComparer.Ordinal);
+    public BridgeRuntime(StateStore store, IBridgeTransport transport, string profile)
+        : this(store, transport, ToolCatalog.ForProfile(profile).Select(t => t.Name).ToArray())
+    {
+    }
+
+    private readonly HashSet<string> allowed = operations.ToHashSet(StringComparer.Ordinal);
+
+    /// <summary>The configured target; throws <see cref="InvalidOperationException"/> when none is configured.</summary>
+    public BridgeTarget Target => store.Target;
     private readonly SemaphoreSlim gate = new(1, 1);
     private static readonly HashSet<string> Features = ["capture_snapshot", "read_snapshot", "diff_snapshots", "preview_batch", "apply_plan", "set_window_sills", "assign_marks", "tag_rooms"];
     private static readonly HashSet<string> Recorded = ["create_elements", "modify_elements", "delete_elements", "execute_batch", "run_workflow", "save_project", "preview_batch", "apply_plan", "set_window_sills", "assign_marks", "tag_rooms"];

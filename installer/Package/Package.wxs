@@ -39,6 +39,11 @@
       <File Source="$(var.PayloadDirectory)\addin\Dreamsign.Contracts.dll"/>
       <File Source="$(var.PayloadDirectory)\addin\Dreamsign.Desktop.dll"/>
       <File Source="$(var.PayloadDirectory)\addin\Tomlyn.dll"/>
+      <File Source="$(var.PayloadDirectory)\addin\Dreamsign.Scripting.dll"/>
+      <File Source="$(var.PayloadDirectory)\addin\Microsoft.CodeAnalysis.dll"/>
+      <File Source="$(var.PayloadDirectory)\addin\Microsoft.CodeAnalysis.CSharp.dll"/>
+      <File Source="$(var.PayloadDirectory)\addin\Microsoft.CodeAnalysis.Scripting.dll"/>
+      <File Source="$(var.PayloadDirectory)\addin\Microsoft.CodeAnalysis.CSharp.Scripting.dll"/>
       <RemoveFolder Id="RemoveAddinPayload" On="uninstall"/>
      </Component>
     </Directory>

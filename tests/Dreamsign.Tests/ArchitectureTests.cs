@@ -7,9 +7,10 @@ public sealed class ArchitectureTests
 {
     [Theory]
     [InlineData("Dreamsign.Contracts", "")]
+    [InlineData("Dreamsign.Scripting", "")]
     [InlineData("Dreamsign.Server", "Dreamsign.Contracts")]
     [InlineData("Dreamsign.Desktop", "Dreamsign.Contracts")]
-    [InlineData("Dreamsign.Revit", "Dreamsign.Contracts,Dreamsign.Desktop")]
+    [InlineData("Dreamsign.Revit", "Dreamsign.Contracts,Dreamsign.Desktop,Dreamsign.Scripting")]
     public void ProjectReferencesRespectComponentBoundaries(string project, string allowed)
     {
         var root = RepositoryRoot();
@@ -21,6 +22,18 @@ public sealed class ArchitectureTests
             .Order(StringComparer.Ordinal).ToArray();
 
         Assert.Equal(expected, references);
+    }
+
+    [Theory]
+    [InlineData("Dreamsign.Server")]
+    [InlineData("Dreamsign.Contracts")]
+    public void ServerAndContractsDoNotReferenceRoslyn(string project)
+    {
+        var file = Path.Combine(RepositoryRoot(), "src", project, project + ".csproj");
+        var packages = XDocument.Load(file).Descendants("PackageReference")
+            .Select(element => element.Attribute("Include")!.Value);
+
+        Assert.DoesNotContain(packages, name => name.StartsWith("Microsoft.CodeAnalysis", StringComparison.OrdinalIgnoreCase));
     }
 
     internal static string RepositoryRoot()

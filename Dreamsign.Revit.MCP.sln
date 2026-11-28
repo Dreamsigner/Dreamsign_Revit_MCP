@@ -17,6 +17,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Dreamsign.Revit", "src\Drea
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Dreamsign.Desktop", "src\Dreamsign.Desktop\Dreamsign.Desktop.csproj", "{030C728C-222A-409A-BD2B-65913591C6B4}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Dreamsign.Scripting", "src\Dreamsign.Scripting\Dreamsign.Scripting.csproj", "{59752295-D2F2-47A5-AD57-434B558B98EE}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -87,6 +89,18 @@ Global
 		{030C728C-222A-409A-BD2B-65913591C6B4}.Release|x64.Build.0 = Release|Any CPU
 		{030C728C-222A-409A-BD2B-65913591C6B4}.Release|x86.ActiveCfg = Release|Any CPU
 		{030C728C-222A-409A-BD2B-65913591C6B4}.Release|x86.Build.0 = Release|Any CPU
+		{59752295-D2F2-47A5-AD57-434B558B98EE}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{59752295-D2F2-47A5-AD57-434B558B98EE}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{59752295-D2F2-47A5-AD57-434B558B98EE}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{59752295-D2F2-47A5-AD57-434B558B98EE}.Debug|x64.Build.0 = Debug|Any CPU
+		{59752295-D2F2-47A5-AD57-434B558B98EE}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{59752295-D2F2-47A5-AD57-434B558B98EE}.Debug|x86.Build.0 = Debug|Any CPU
+		{59752295-D2F2-47A5-AD57-434B558B98EE}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{59752295-D2F2-47A5-AD57-434B558B98EE}.Release|Any CPU.Build.0 = Release|Any CPU
+		{59752295-D2F2-47A5-AD57-434B558B98EE}.Release|x64.ActiveCfg = Release|Any CPU
+		{59752295-D2F2-47A5-AD57-434B558B98EE}.Release|x64.Build.0 = Release|Any CPU
+		{59752295-D2F2-47A5-AD57-434B558B98EE}.Release|x86.ActiveCfg = Release|Any CPU
+		{59752295-D2F2-47A5-AD57-434B558B98EE}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -97,5 +111,6 @@ Global
 		{C8C9BF8A-B2BD-4137-B95A-91892B52A344} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 		{771FDFA0-B398-4135-832E-568CDD72461B} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{030C728C-222A-409A-BD2B-65913591C6B4} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
+		{59752295-D2F2-47A5-AD57-434B558B98EE} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 	EndGlobalSection
 EndGlobal

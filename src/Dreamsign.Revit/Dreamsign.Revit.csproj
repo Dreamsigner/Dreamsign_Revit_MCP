@@ -11,6 +11,7 @@
   <ItemGroup>
     <ProjectReference Include="../Dreamsign.Contracts/Dreamsign.Contracts.csproj" />
     <ProjectReference Include="../Dreamsign.Desktop/Dreamsign.Desktop.csproj" />
+    <ProjectReference Include="../Dreamsign.Scripting/Dreamsign.Scripting.csproj" />
     <Reference Include="RevitAPI"><HintPath>$(RevitDirectory)/RevitAPI.dll</HintPath><Private>false</Private><ExternallyResolved>true</ExternallyResolved></Reference>
     <Reference Include="RevitAPIUI"><HintPath>$(RevitDirectory)/RevitAPIUI.dll</HintPath><Private>false</Private><ExternallyResolved>true</ExternallyResolved></Reference>
   </ItemGroup>

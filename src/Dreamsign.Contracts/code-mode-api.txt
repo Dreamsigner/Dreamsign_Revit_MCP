@@ -1,0 +1,15 @@
+Document Doc
+UIDocument UiDoc
+ScriptOutput Out
+double M(double meters)
+double ToM(double internalLength)
+double ToM2(double internalArea)
+IEnumerable<T> Elements<T>() where T : Element
+IEnumerable<Element> OfCategory(BuiltInCategory c)
+Element ById(long id)
+string TestName(string s)
+void Out.Text(string text)
+void Out.Row(params object[] values)
+void Out.Table(IEnumerable<object[]> rows, params string[] headers)
+void Out.Count(string label, int n)
+void CheckDeadline()

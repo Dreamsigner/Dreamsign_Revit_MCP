@@ -12,9 +12,16 @@ public static class Installation
     public static string DefaultManifestDirectory => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Autodesk", "Revit", "Addins", "2027");
     public static string MachineManifestDirectory => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Autodesk", "Revit", "Addins", "2027");
 
+    /// <summary>Add-in payload; the first file is the assembly named in the manifest. Code Mode needs Dreamsign.Scripting and Roslyn.</summary>
+    public static IReadOnlyList<string> AddinFiles
+    {
+        get;
+    } = ["Dreamsign.Revit.dll", "Dreamsign.Contracts.dll", "Dreamsign.Desktop.dll", "Tomlyn.dll",
+        "Dreamsign.Scripting.dll", "Microsoft.CodeAnalysis.dll", "Microsoft.CodeAnalysis.CSharp.dll", "Microsoft.CodeAnalysis.Scripting.dll", "Microsoft.CodeAnalysis.CSharp.Scripting.dll"];
+
     public static JsonObject Install(string pluginDirectory, string manifestDirectory, string dataDirectory, bool replaceExisting = false)
     {
-        string[] files = ["Dreamsign.Revit.dll", "Dreamsign.Contracts.dll", "Dreamsign.Desktop.dll", "Tomlyn.dll"];
+        var files = AddinFiles;
         foreach (var file in files)
             if (!File.Exists(Path.Combine(pluginDirectory, file)))
                 throw new ArgumentException("Missing plugin file: " + file);

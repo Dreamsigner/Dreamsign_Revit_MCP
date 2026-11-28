@@ -16,9 +16,10 @@ MCP client --stdio--> Server --named pipe--> Revit add-in --ExternalEvent--> Rev
 | `src/Dreamsign.Contracts` | Tool catalogue, bounded schema validation, target identity, local state and client configuration | None |
 | `src/Dreamsign.Server` | MCP SDK host, target discovery, dispatch and operation reports | Contracts |
 | `src/Dreamsign.Desktop` | WPF project selection, assistant configuration and diagnostics | Contracts |
-| `src/Dreamsign.Revit` | Pipe endpoint, Revit thread dispatch, transactions and BIM operations | Contracts, Desktop; local Autodesk API |
+| `src/Dreamsign.Scripting` | Code Mode: Roslyn script compilation, cache and capped JSON output; no Revit dependency | None (Roslyn package) |
+| `src/Dreamsign.Revit` | Pipe endpoint, Revit thread dispatch, transactions, BIM operations and Code Mode script execution | Contracts, Desktop, Scripting; local Autodesk API |
 | `installer/Guard` | MSI action that waits for Revit sessions to exit | No project dependency; links the shared theme |
-| `tests/Dreamsign.Tests` | Contract, transport, state, UI and opt-in native tests | Server, Desktop; links guard sources |
+| `tests/Dreamsign.Tests` | Contract, transport, state, UI and opt-in native tests | Server, Desktop, Scripting; links guard sources |
 
 Server, Contracts and the add-in use .NET 10. Desktop targets Windows/WPF.
 The MSI guard targets .NET Framework 4.8 because it is hosted by WiX DTF.
