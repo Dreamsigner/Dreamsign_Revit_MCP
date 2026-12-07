@@ -51,6 +51,17 @@ public sealed class ScriptingTests
         Assert.Same(first, second);
     }
 
+    [Theory]
+    [InlineData("#load \"other.csx\"")]
+    [InlineData("#r \"Other.dll\"")]
+    public void WriteScriptsRejectExternalCompileTimeDependencies(string directive)
+    {
+        var compiler = Compiler();
+        var error = Assert.Throws<ScriptCompileException>(() =>
+            compiler.Compile(directive + "\nreturn 1;", typeof(TestGlobals), Budget, requireStandalone: true));
+        Assert.Contains("DS0003", Assert.Single(error.Diagnostics));
+    }
+
     [Fact]
     public void OutputStopsAtCapAndFlagsTruncation()
     {

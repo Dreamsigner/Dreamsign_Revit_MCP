@@ -25,7 +25,7 @@ public static class Commands
                     break;
                 }
                 var codeMode = new BridgeRuntime(store, new NamedPipeTransport(CodeModeCommands.ClientTimeout), ToolCatalog.CodeModeOperations);
-                result = (await CodeModeCommands.RunAsync(options.Require("file"), maxOutput, codeMode, CancellationToken.None)).Result;
+                result = (await CodeModeCommands.RunAsync(options.Require("file"), maxOutput, options.Values.ContainsKey("preview") ? "preview" : options.Values.ContainsKey("apply") ? "apply" : "read", options.Values.GetValueOrDefault("apply"), codeMode, CancellationToken.None)).Result;
                 break;
             case "status":
                 result = await CodeModeCommands.StatusAsync(new BridgeRuntime(store, new NamedPipeTransport(), ToolCatalog.CodeModeOperations), CancellationToken.None);

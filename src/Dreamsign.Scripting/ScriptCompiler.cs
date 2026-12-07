@@ -52,11 +52,11 @@ public sealed class ScriptCompiler
     /// Returns a runnable script, or throws <see cref="ScriptCompileException"/> on errors and <see cref="TimeoutException"/>
     /// past the budget or while a previous compilation is still running.
     /// </summary>
-    public CompiledScript Compile(string source, Type globalsType, TimeSpan budget)
+    public CompiledScript Compile(string source, Type globalsType, TimeSpan budget, bool requireStandalone = false)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(globalsType);
-        var key = Hash(source + "\n" + globalsType.FullName);
+        var key = (requireStandalone ? "standalone:" : "") + Hash(source + "\n" + globalsType.FullName);
         if (TryCached(key, out var cached))
             return cached;
         if (budget <= TimeSpan.Zero)
@@ -71,7 +71,7 @@ public sealed class ScriptCompiler
                 return cached;
             var remaining = budget - watch.Elapsed;
             handedOver = true; // From here the work task owns the slot and releases it when it ends.
-            var compiled = Start(source, globalsType, remaining < TimeSpan.Zero ? TimeSpan.Zero : remaining);
+            var compiled = Start(source, globalsType, remaining < TimeSpan.Zero ? TimeSpan.Zero : remaining, requireStandalone);
             lock (gate)
             {
                 cache[key] = compiled;
@@ -94,14 +94,14 @@ public sealed class ScriptCompiler
             return cache.TryGetValue(key, out compiled!);
     }
 
-    private CompiledScript Start(string source, Type globalsType, TimeSpan budget)
+    private CompiledScript Start(string source, Type globalsType, TimeSpan budget, bool requireStandalone)
     {
         var cancellation = new CancellationTokenSource();
         var work = Task.Run(() =>
         {
             try
             {
-                return Build(source, globalsType, cancellation.Token);
+                return Build(source, globalsType, cancellation.Token, requireStandalone);
             }
             finally
             {
@@ -135,20 +135,32 @@ public sealed class ScriptCompiler
         }
     }
 
-    private ScriptRunner<object> Build(string source, Type globalsType, CancellationToken token)
+    private ScriptRunner<object> Build(string source, Type globalsType, CancellationToken token, bool requireStandalone)
     {
         // Syntax errors are reported against the original text, before instrumentation.
         var tree = CSharpSyntaxTree.ParseText(source, new CSharpParseOptions(LanguageVersion.Latest, kind: SourceCodeKind.Script), cancellationToken: token);
         var syntaxErrors = tree.GetDiagnostics(token).Where(d => d.Severity == DiagnosticSeverity.Error).ToArray();
         if (syntaxErrors.Length > 0)
             throw new ScriptCompileException(Format(syntaxErrors));
+        var root = tree.GetRoot(token);
+        if (requireStandalone)
+        {
+            var directive = root.DescendantTrivia().FirstOrDefault(t =>
+                t.IsKind(SyntaxKind.LoadDirectiveTrivia) || t.IsKind(SyntaxKind.ReferenceDirectiveTrivia));
+            if (directive.RawKind != 0)
+            {
+                var position = directive.GetLocation().GetLineSpan().StartLinePosition;
+                throw new ScriptCompileException(
+                    [$"({position.Line + 1},{position.Character + 1}): DS0003 #load and #r are unavailable in write scripts; the plan validates one script source"]);
+            }
+        }
         var options = ScriptOptions.Default
             .AddReferences(typeof(object).Assembly, typeof(Enumerable).Assembly, typeof(List<>).Assembly, typeof(ScriptOutput).Assembly, globalsType.Assembly)
             .AddReferences(referencePaths)
             .WithImports(imports)
             .WithLanguageVersion(LanguageVersion.Latest);
         RegisterLoadedDependencies(globalsType);
-        var script = CSharpScript.Create<object>(DeadlineRewriter.Instrument(tree.GetRoot(token)), options, globalsType, loader);
+        var script = CSharpScript.Create<object>(DeadlineRewriter.Instrument(root), options, globalsType, loader);
         var errors = script.Compile(token).Where(d => d.Severity == DiagnosticSeverity.Error).ToArray();
         if (errors.Length > 0)
             throw new ScriptCompileException(Format(errors));

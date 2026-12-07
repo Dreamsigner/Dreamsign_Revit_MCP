@@ -46,7 +46,7 @@ namespace AstraRevitBridge
             panel.AddItem(new PushButtonData("DreamsignMCPControl", "Dreamsign\nMCP", typeof(App).Assembly.Location, typeof(ControlPanelCommand).FullName));
             PanelRegistered = true;
             app.ControlledApplication.DocumentClosing += (sender, args) => Handler.Forget(args.Document);
-            app.ControlledApplication.DocumentChanged += (sender, args) => Handler.Changed(args.GetDocument());
+            app.ControlledApplication.DocumentChanged += (sender, args) => Handler.OnDocumentChanged(args.GetDocument());
             handler = new Handler();
             evt = ExternalEvent.Create(handler);
             stop = new CancellationTokenSource();
@@ -173,6 +173,14 @@ namespace AstraRevitBridge
     {
         internal Job Pending;
         static Dictionary<string, Identity> identities = new Dictionary<string, Identity>();
+        static Document scriptDocument;
+
+        internal static void OnDocumentChanged(Document d)
+        {
+            if (!d.Equals(scriptDocument))
+                Changed(d);
+        }
+
         static string Key(Document d)
         {
             return d.PathName + "|" + d.Title + "|" + d.ProjectInformation.UniqueId;
@@ -312,7 +320,18 @@ namespace AstraRevitBridge
             if (op == "get_active_document")
                 return new JsonObject { ["success"] = true, ["document"] = d.Title, ["path"] = d.PathName, ["pid"] = Environment.ProcessId, ["bridge_version"] = ToolCatalog.Version, ["revision"] = Revision(d), ["document_token"] = Token(d), ["revit_version"] = ui.Application.VersionNumber, ["read_only"] = d.IsReadOnly, ["is_family"] = d.IsFamilyDocument, ["ui_available"] = App.PanelRegistered };
             if (op == "run_script")
-                return ScriptHost.RunRead(ui, d, script, a);
+            {
+                if (Str(a, "mode") != "read" && expectedPath == "")
+                    return App.Error("WRONG_DOCUMENT_PATH", "Script writes require the authorized document path");
+                if (a["document_token"] != null && Str(a, "document_token") != Token(d))
+                    return App.Error("DOCUMENT_CHANGED", "The document token does not match the active document");
+                scriptDocument = d;
+                try
+                {
+                    return ScriptHost.Run(ui, d, script, a, Token(d), Revision(d), () => Changed(d));
+                }
+                finally { scriptDocument = null; }
+            }
             if (FeatureOperations.Contains(op))
                 return FeatureDispatch(ui, d, op, a);
             if (op == "get_project_info")

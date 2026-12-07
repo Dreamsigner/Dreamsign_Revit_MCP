@@ -25,15 +25,22 @@ public static class CodeModeCommands
     }
 
     public static async Task<(JsonObject Result, int ExitCode)> RunAsync(string scriptPath, int maxOutput, BridgeRuntime runtime, CancellationToken ct)
+        => await RunAsync(scriptPath, maxOutput, "read", null, runtime, ct);
+
+    public static async Task<(JsonObject Result, int ExitCode)> RunAsync(string scriptPath, int maxOutput, string mode, string? planId, BridgeRuntime runtime, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(runtime);
         JsonObject result;
         try
         {
+            if (mode is not ("read" or "preview" or "apply") || (mode == "apply" ? string.IsNullOrWhiteSpace(planId) : planId is not null))
+                throw new ArgumentException("Invalid script mode or plan ID");
             var source = ReadScript(scriptPath);
             if (maxOutput < ToolCatalog.ScriptMaxOutputMin || maxOutput > ToolCatalog.ScriptMaxOutputMax)
                 throw new ArgumentException($"max_output must be from {ToolCatalog.ScriptMaxOutputMin} to {ToolCatalog.ScriptMaxOutputMax}");
-            var arguments = new JsonObject { ["source"] = source, ["mode"] = "read", ["max_output"] = maxOutput };
+            var arguments = new JsonObject { ["source"] = source, ["mode"] = mode, ["max_output"] = maxOutput };
+            if (planId is not null)
+                arguments["plan_id"] = planId;
             var encoded = NamedPipeTransport.EncodedRequestBytes("run_script", arguments, runtime.Target);
             if (encoded > ToolCatalog.RequestBytes)
                 throw new ArgumentException($"Script too large once encoded ({encoded} bytes > {ToolCatalog.RequestBytes})");

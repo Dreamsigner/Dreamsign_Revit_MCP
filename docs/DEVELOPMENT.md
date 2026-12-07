@@ -18,6 +18,33 @@ de cette installation.
 
 ## Dreamsign Revit Code Mode
 
+Depuis Codex ou PowerShell, avec le complément chargé et le projet autorisé déjà
+actif dans Revit, lancer `status` pour vérifier la cible. `run FILE.csx` exécute
+une lecture. Pour modifier le modèle, le script ouvre ses transactions Revit sur
+`Doc` et les termine avant de rendre la main.
+
+```powershell
+Dreamsign.Revit.Mcp.exe run modifier.csx --preview
+Dreamsign.Revit.Mcp.exe run modifier.csx --apply PLAN_ID
+```
+
+`--preview` annule la transaction de groupe et renvoie `plan_id` ainsi que les
+nombres d’éléments créés, modifiés ou supprimés et un échantillon d’identifiants.
+Après examen de ce résultat, `--apply` reprend exactement le même script sur le
+même document, à la même révision et dans la même vue active. Le plan expire
+après cinq minutes et est consommé dès que le script d’application est exécuté.
+Le complément compare le nombre de créations et les ensembles d’identifiants
+modifiés ou supprimés avant de valider les transactions. Les deux commandes
+s’exécutent sans confirmation dans Revit. L’application valide la modification
+en mémoire, et l’enregistrement du fichier reste une action séparée.
+
+Utiliser un script déterministe et autonome. Les directives `#load` et `#r`
+sont refusées en écriture. Le résumé décrit les éléments concernés.
+Pour vérifier des valeurs précises, les faire afficher par le script. Une
+annulation de groupe imbriqué rend le suivi des éléments incertain et fait échouer
+la simulation ou l’application. Après `TIMEOUT_OUTCOME_UNKNOWN` ou
+`ROLLBACK_FAILED`, lire l’état du modèle avant toute nouvelle écriture.
+
 Le complément référence `Dreamsign.Scripting`, seul projet qui dépend de Roslyn
 (`Microsoft.CodeAnalysis.CSharp.Scripting`). Server et Contracts n’en dépendent pas ;
 `ArchitectureTests` le vérifie. La compilation du complément copie

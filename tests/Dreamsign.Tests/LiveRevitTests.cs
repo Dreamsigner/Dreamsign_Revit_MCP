@@ -12,12 +12,83 @@ public sealed class LiveRevitFactAttribute : FactAttribute
     public LiveRevitFactAttribute()
     {
         if (Environment.GetEnvironmentVariable("DREAMSIGN_RUN_REVIT_TESTS") != "1")
-            Skip = "Opt-in only: requires bridge 0.6 and a dedicated saved Dreamsign_MCP_* project";
+            Skip = "Opt-in only: requires the matching Revit bridge and a dedicated saved Dreamsign_MCP_* project";
     }
 }
 
 public sealed class LiveRevitTests
 {
+    [LiveRevitFact]
+    public async Task CodeModePreviewRollsBackAndApplyConsumesThePlan()
+    {
+        var data = Environment.GetEnvironmentVariable("DREAMSIGN_REVIT_TEST_DATA_DIR")
+            ?? throw new InvalidOperationException("DREAMSIGN_REVIT_TEST_DATA_DIR must point to a configured test target");
+        var store = new StateStore(data);
+        Assert.StartsWith(ToolCatalog.TestProjectPrefix, store.Target.Document);
+        Assert.StartsWith(ToolCatalog.TestProjectPrefix, Path.GetFileNameWithoutExtension(store.Target.Path));
+        var transport = new NamedPipeTransport(CodeModeCommands.ClientTimeout);
+        var runtime = new BridgeRuntime(store, transport, ToolCatalog.CodeModeOperations);
+        var name = ToolCatalog.TestProjectPrefix + Guid.NewGuid().ToString("N");
+        var writer = $$"""
+            using var tx = new Transaction(Doc, "Dreamsign Code Mode test");
+            if (tx.Start() != TransactionStatus.Started)
+                throw new InvalidOperationException("Could not start transaction");
+            var level = Level.Create(Doc, M(321.123));
+            level.Name = "{{name}}";
+            if (tx.Commit() != TransactionStatus.Committed)
+                throw new InvalidOperationException("Could not commit transaction");
+            """;
+        var reader = $$"""return Elements<Level>().SingleOrDefault(level => level.Name == "{{name}}")?.UniqueId;""";
+
+        Task<JsonObject> Run(string source, string mode, string? plan = null)
+        {
+            var arguments = new JsonObject { ["source"] = source, ["mode"] = mode };
+            if (plan is not null)
+                arguments["plan_id"] = plan;
+            return runtime.HandleAsync("run_script", arguments);
+        }
+
+        async Task<string?> FindLevel()
+        {
+            var found = await Run(reader, "read");
+            Assert.True(found["success"]?.GetValue<bool>(), found.ToJsonString());
+            return found["return"]?.GetValue<string>();
+        }
+
+        var original = await CodeModeCommands.StatusAsync(runtime, CancellationToken.None);
+        Assert.True(original["success"]?.GetValue<bool>(), original.ToJsonString());
+        Assert.Null(await FindLevel());
+        try
+        {
+            var preview = await Run(writer, "preview");
+            Assert.True(preview["success"]?.GetValue<bool>(), preview.ToJsonString());
+            Assert.False(preview["changes_applied"]!.GetValue<bool>());
+            Assert.True(preview["changes"]!["created"]!.GetValue<int>() > 0);
+            Assert.Null(await FindLevel());
+            Assert.Equal(original["revision"]!.GetValue<long>(), preview["revision"]!.GetValue<long>());
+
+            var plan = preview["plan_id"]!.GetValue<string>();
+            var applied = await Run(writer, "apply", plan);
+            Assert.True(applied["success"]?.GetValue<bool>(), applied.ToJsonString());
+            Assert.True(applied["changes_applied"]!.GetValue<bool>());
+            Assert.NotNull(await FindLevel());
+            Assert.Equal("PLAN_NOT_FOUND", (await Run(writer, "apply", plan))["code"]?.GetValue<string>());
+        }
+        finally
+        {
+            if (await FindLevel() is { } uid)
+            {
+                var cleanup = new BridgeRuntime(store, transport, "full");
+                var deleted = await cleanup.HandleAsync("delete_elements", new JsonObject
+                {
+                    ["document_token"] = original["document_token"]!.GetValue<string>(),
+                    ["ids"] = new JsonArray(uid)
+                });
+                Assert.True(deleted["success"]?.GetValue<bool>(), "Temporary level cleanup failed: " + deleted.ToJsonString());
+            }
+        }
+    }
+
     [LiveRevitFact]
     public async Task PublishedMcpServerReadsTheActualTestDocument()
     {

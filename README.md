@@ -50,13 +50,11 @@ Les dimensions sont en mètres et les surfaces en m².
 Dreamsign Revit Code Mode est une autre façon de travailler, en cours de
 développement (non publiée en 0.6.0) : au lieu d’appeler des outils MCP,
 l’assistant écrit un court script C#, le complément l’exécute dans Revit contre
-le projet autorisé et seul ce que le script imprime revient dans la conversation.
-Les listes longues sont filtrées et comptées dans Revit, ce qui réduit fortement
-la consommation de tokens. Cette première phase est en **lecture seule** : toute
-modification du modèle est annulée et signalée.
+le projet autorisé et renvoie la sortie du script. La commande `run` sans
+option fonctionne en **lecture seule**. Pour préparer et appliquer une écriture,
+voir le [guide de développement](docs/DEVELOPMENT.md#dreamsign-revit-code-mode).
 
-Avec **Claude Code** ou **Codex**, après avoir choisi le projet dans le panneau
-Dreamsign MCP, installer une fois le guide de l’assistant :
+Avec **Claude Code** ou **Codex**, installer le guide de l’assistant :
 
 ```powershell
 & "C:\Program Files\DreamsignRevitMCP\0.6.0\Dreamsign.Revit.Mcp.exe" install-skill

@@ -52,6 +52,41 @@ public sealed class CodeModeCommandTests : IDisposable
         Assert.Equal(8000, call.Arguments["max_output"]!.GetValue<int>());
     }
 
+    [Theory]
+    [InlineData("preview", null)]
+    [InlineData("apply", "plan-123")]
+    public async Task RunSendsRequestedModeAndPlan(string mode, string? planId)
+    {
+        var fake = Bridge((op, a) => new JsonObject { ["success"] = true });
+        var (result, exitCode) = await CodeModeCommands.RunAsync(Script("edit.csx", "return 1;"), 300, mode, planId, Runtime(fake), CancellationToken.None);
+        Assert.Equal(0, exitCode);
+        Assert.True(result["success"]!.GetValue<bool>());
+        var call = Assert.Single(fake.Calls, c => c.Operation == "run_script");
+        Assert.Equal(mode, call.Arguments["mode"]!.GetValue<string>());
+        Assert.Equal(planId, call.Arguments["plan_id"]?.GetValue<string>());
+    }
+
+    [Fact]
+    public void RunOptionsRejectConflictingOrInvalidModes()
+    {
+        Assert.True(CommandOptions.Parse(["run", "a.csx", "--preview", "--max-output", "300"]).Values.ContainsKey("preview"));
+        Assert.Equal("id", CommandOptions.Parse(["run", "a.csx", "--apply", "id"]).Values["apply"]);
+        Assert.Throws<ArgumentException>(() => CommandOptions.Parse(["run", "a.csx", "--preview", "--apply", "id"]));
+        Assert.Throws<ArgumentException>(() => CommandOptions.Parse(["run", "a.csx", "--apply"]));
+        Assert.Throws<ArgumentException>(() => CommandOptions.Parse(["run", "a.csx", "--apply", " "]));
+        Assert.Throws<ArgumentException>(() => CommandOptions.Parse(["run", "a.csx", "--preview", "--preview"]));
+        Assert.Throws<ArgumentException>(() => CommandOptions.Parse(["status", "--preview"]));
+    }
+
+    [Fact]
+    public void ScriptSchemaRequiresPlanOnlyForApply()
+    {
+        var schema = ToolCatalog.Get("run_script").Schema;
+        SchemaValidator.Validate(new JsonObject { ["source"] = "x", ["mode"] = "apply", ["plan_id"] = "id" }, schema);
+        Assert.Throws<ArgumentException>(() => SchemaValidator.Validate(new JsonObject { ["source"] = "x", ["mode"] = "apply" }, schema));
+        Assert.Throws<ArgumentException>(() => SchemaValidator.Validate(new JsonObject { ["source"] = "x", ["mode"] = "read", ["plan_id"] = "id" }, schema));
+    }
+
     [Fact]
     public async Task RunRejectsMissingEmptyOrOversizedFile()
     {

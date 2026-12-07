@@ -70,8 +70,8 @@ public static class Program
         uninstall   [--data-dir DIR]                 Remove only this manifest
         catalog     [--profile PROFILE]              Print tools without Revit
         Dreamsign Revit Code Mode:
-        run         FILE.csx [--max-output 256..100000] [--data-dir DIR]
-                                                     Run a C# script in Revit, read only
+        run         FILE.csx [--preview | --apply PLAN_ID] [--max-output 256..100000] [--data-dir DIR]
+                                                     Run, preview or apply a C# script in Revit
         status      [--data-dir DIR]                 Target, revision and document token
         api         [WORD]                           Print script helper signatures
         install-skill [--client Claude|Codex|All] [--skills-dir ABSOLUTE_DIR]

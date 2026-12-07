@@ -32,7 +32,16 @@ namespace AstraRevitBridge
             "Autodesk.Revit.DB.Document.Save",
             "Autodesk.Revit.DB.Document.SaveAs",
             "Autodesk.Revit.DB.Document.Close",
+            "Autodesk.Revit.DB.Document.SynchronizeWithCentral",
+            "Autodesk.Revit.DB.Document.ReloadLatest",
             "Autodesk.Revit.UI.UIDocument.SaveAndClose",
+            "Autodesk.Revit.UI.UIDocument.PromptForFamilyInstancePlacement",
+            "Autodesk.Revit.UI.UIDocument.PostRequestForElementTypePlacement",
+            "Autodesk.Revit.UI.Selection.Selection.PickBox",
+            "Autodesk.Revit.UI.Selection.Selection.PickObject",
+            "Autodesk.Revit.UI.Selection.Selection.PickObjects",
+            "Autodesk.Revit.UI.Selection.Selection.PickPoint",
+            "Autodesk.Revit.UI.Selection.Selection.PickElementsByRectangle",
             "Autodesk.Revit.UI.UIApplication.OpenAndActivateDocument",
             "Autodesk.Revit.UI.UIApplication.PostCommand",
             "Autodesk.Revit.ApplicationServices.Application.OpenDocumentFile",
@@ -60,7 +69,8 @@ namespace AstraRevitBridge
         {
             try
             {
-                job.Script = Compiler.Compile(arguments["source"]?.GetValue<string>() ?? "", typeof(RevitScriptGlobals), CompileBudget);
+                var writing = arguments["mode"]?.GetValue<string>() != "read";
+                job.Script = Compiler.Compile(arguments["source"].GetValue<string>(), typeof(RevitScriptGlobals), CompileBudget, requireStandalone: writing);
                 return null;
             }
             catch (ScriptCompileException e)
@@ -73,11 +83,24 @@ namespace AstraRevitBridge
             }
         }
 
-        /// <summary>Runs a compiled script in read mode: inside a transaction group that is always rolled back, with no Revit dialog.</summary>
+        static readonly ScriptPlanStore Plans = new ScriptPlanStore();
+
         [MethodImpl(MethodImplOptions.NoInlining)]
-        internal static JsonObject RunRead(UIApplication ui, Document doc, object compiled, JsonObject arguments)
+        internal static JsonObject Run(UIApplication ui, Document doc, object compiled, JsonObject arguments, string token, long revision, Action changed)
         {
+            var mode = arguments["mode"]?.GetValue<string>() ?? "read";
+            var writing = mode != "read";
+            if (writing && (doc.IsReadOnly || doc.IsFamilyDocument || doc.IsModifiable))
+                return ScriptResult.Failure("DOCUMENT_UNAVAILABLE", "The document is unavailable for a script transaction");
             var script = compiled as CompiledScript ?? throw new InvalidOperationException("Script was not compiled before execution");
+            var context = new ScriptPlanContext(token, revision, ui.ActiveUIDocument.ActiveView.Id.Value);
+            ScriptPlan plan = null;
+            if (mode == "apply")
+            {
+                var error = Plans.Consume(arguments["plan_id"].GetValue<string>(), script.Hash, context, out plan);
+                if (error != null)
+                    return ScriptResult.Failure(error, "The script plan is invalid, expired, already used, or no longer matches the document");
+            }
             var output = new ScriptOutput(arguments["max_output"]?.GetValue<int>() ?? ToolCatalog.ScriptMaxOutputDefault);
             var monitor = new ChangeMonitor(doc);
             var app = ui.Application;
@@ -88,25 +111,42 @@ namespace AstraRevitBridge
             JsonObject result;
             try
             {
-                // Scripts must not await: without a context a continuation cannot deadlock the Revit thread.
                 SynchronizationContext.SetSynchronizationContext(null);
                 var globals = new RevitScriptGlobals(ui.ActiveUIDocument, output);
-                var outcome = RunGuarded(doc, script, globals);
+                var outcome = RunGuarded(doc, script, globals, mode, monitor, plan, ui, context.ViewId);
+                if (outcome.Committed)
+                    changed();
                 result = monitor.Foreign.Count > 0 ? ForeignFailure(monitor)
-                    : monitor.TargetChanged ? WithOutput(ScriptResult.Failure("WRITE_IN_READ_MODE", "The script modified the model in read mode; its changes were undone"), output)
+                    : outcome.Mismatch ? WithOutput(ScriptResult.Failure("PREVIEW_MISMATCH", "The script effects differ from the preview; changes were undone"), output)
+                    : mode == "read" && monitor.TargetChanged ? WithOutput(ScriptResult.Failure("WRITE_IN_READ_MODE", "The script modified the model in read mode; its changes were undone"), output)
                     : outcome.Awaited ? WithOutput(ScriptResult.Failure("SCRIPT_ERROR", AwaitMessage), output)
-                    : outcome.Error == null ? ScriptResult.Success(output, outcome.Value, watch.ElapsedMilliseconds)
-                    : outcome.Error is ScriptTimeoutException ? WithOutput(ScriptResult.Failure("SCRIPT_TIMEOUT", outcome.Error.Message + "; the read guard was rolled back"), output)
+                    : monitor.Failed ? WithOutput(ScriptResult.Failure("SCRIPT_ERROR", "A Revit transaction failed and was rolled back"), output)
+                    : writing && monitor.NestedRollback ? WithOutput(ScriptResult.Failure("SCRIPT_ERROR", "A nested group was rolled back; Revit cannot report its element effects reliably"), output)
+                    : outcome.Error == null ? outcome.Result
+                    : outcome.Error is ScriptTimeoutException ? WithOutput(ScriptResult.Failure("SCRIPT_TIMEOUT", outcome.Error.Message + "; changes were undone"), output)
                     : WithOutput(ScriptResult.Failure("SCRIPT_ERROR", IsWrongThread(outcome.Error) ? AwaitMessage : outcome.Error.GetType().Name + ": " + outcome.Error.Message), output);
-                if (result["success"]?.GetValue<bool>() != true && monitor.Foreign.Count == 0)
-                    result["changes_applied"] = false;
+                if (result["success"]?.GetValue<bool>() == true && mode == "preview")
+                {
+                    var created = Plans.Create(script.Hash, context, monitor.Changes);
+                    result["plan_id"] = created.Id;
+                    result["expires_utc"] = created.ExpiresUtc.ToString("o");
+                    result["document_token"] = token;
+                    result["revision"] = revision;
+                }
+                if (writing || result["success"]?.GetValue<bool>() != true)
+                    result["changes_applied"] = outcome.Committed || monitor.Foreign.Count > 0;
+                if (writing && !monitor.NestedRollback)
+                    result["changes"] = monitor.Changes.Summary();
                 if (outcome.OpenTransaction)
                     result["open_transaction"] = true;
             }
             catch (RollbackFailedException e)
             {
-                result = ScriptResult.Failure("ROLLBACK_FAILED", "Read guard could not be rolled back (" + e.Message + "). Inspect the model before any further action");
+                changed();
+                result = ScriptResult.Failure("ROLLBACK_FAILED", "Transaction group outcome is unknown (" + e.Message + "). Inspect the model before any further action");
                 result["outcome_unknown"] = true;
+                if (monitor.Foreign.Count > 0)
+                    result["documents"] = new JsonArray(monitor.Foreign.Take(MaxForeignDocuments).Select(t => (JsonNode)t).ToArray());
                 if (e.OpenTransaction)
                     result["open_transaction"] = true;
             }
@@ -117,7 +157,7 @@ namespace AstraRevitBridge
                 app.FailuresProcessing -= monitor.OnFailuresProcessing;
             }
             result["warnings"] = new JsonArray(monitor.Warnings.Select(w => (JsonNode)w).ToArray());
-            result["elapsed_ms"] ??= watch.ElapsedMilliseconds;
+            result["elapsed_ms"] = watch.ElapsedMilliseconds;
             return result;
         }
 
@@ -130,56 +170,76 @@ namespace AstraRevitBridge
 
         sealed class Outcome
         {
-            public object Value; public Exception Error; public bool Awaited, OpenTransaction;
+            public JsonObject Result;
+            public Exception Error;
+            public bool Awaited, OpenTransaction, Committed, Mismatch;
         }
 
         sealed class RollbackFailedException : Exception
         {
-            public RollbackFailedException(Exception inner, bool openTransaction) : base(inner.Message, inner)
-            {
-                OpenTransaction = openTransaction;
-            }
-
+            public RollbackFailedException(Exception inner, bool openTransaction) : base(inner.Message, inner) { OpenTransaction = openTransaction; }
             public bool OpenTransaction
             {
                 get;
             }
         }
 
-        static Outcome RunGuarded(Document doc, CompiledScript script, RevitScriptGlobals globals)
+        static Outcome RunGuarded(Document doc, CompiledScript script, RevitScriptGlobals globals, string mode, ChangeMonitor monitor, ScriptPlan plan, UIApplication ui, long viewId)
         {
             var outcome = new Outcome();
-            // A read-only document cannot start a transaction, so it cannot be written either.
-            var group = doc.IsReadOnly ? null : new TransactionGroup(doc, "Dreamsign script (read)");
+            var group = doc.IsReadOnly ? null : new TransactionGroup(doc, "Dreamsign script");
             try
             {
                 if (group != null && group.Start() != TransactionStatus.Started)
-                    throw new InvalidOperationException("Cannot open the read guard transaction group");
+                    throw new InvalidOperationException("Cannot open script transaction group");
                 using (ScriptDeadline.Start(ExecutionBudget))
                 {
                     var run = script.RunAsync(globals, CancellationToken.None);
-                    // A script that awaited has continued off the Revit thread; wait for it, then report the misuse.
                     outcome.Awaited = !run.IsCompleted;
-                    outcome.Value = run.GetAwaiter().GetResult();
+                    var value = run.GetAwaiter().GetResult();
+                    // Returned enumerables and property getters can execute script code during serialization.
+                    if (!outcome.Awaited)
+                        outcome.Result = ScriptResult.Success(globals.Out, value, 0);
+                    ScriptDeadline.Check();
+                }
+                if (mode == "read")
+                    return outcome;
+                if (!doc.IsValidObject || !doc.Equals(ui.ActiveUIDocument?.Document))
+                    throw new InvalidOperationException("Active document changed during script execution");
+                if (ui.ActiveUIDocument.ActiveView.Id.Value != viewId)
+                    throw new InvalidOperationException("Active view changed during script execution");
+                if (doc.IsModifiable)
+                    throw new InvalidOperationException("The script left a transaction open");
+                if (mode == "apply" && !outcome.Awaited && !monitor.Failed && !monitor.NestedRollback && monitor.Foreign.Count == 0)
+                {
+                    outcome.Mismatch = !plan.Changes.Matches(monitor.Changes);
+                    if (outcome.Mismatch)
+                        return outcome;
+                    monitor.Collect = false;
+                    if (group.Assimilate() != TransactionStatus.Committed)
+                        throw new InvalidOperationException("Transaction group assimilation did not commit");
+                    outcome.Committed = true;
                 }
             }
-            catch (Exception e) when (!(e is OutOfMemoryException))
-            {
-                outcome.Error = e;
-            }
+            catch (Exception e) when (!(e is OutOfMemoryException)) { outcome.Error = e; }
             finally
             {
-                // A transaction the script left open cannot be closed without its object; it is reported.
-                outcome.OpenTransaction = doc.IsModifiable;
+                outcome.OpenTransaction = doc.IsValidObject && doc.IsModifiable;
+                monitor.Collect = false;
                 if (group != null)
                 {
                     try
                     {
-                        if (group.HasStarted() && !group.HasEnded())
-                            group.RollBack();
+                        try
+                        {
+                            if (group.HasStarted() && !group.HasEnded() && group.RollBack() != TransactionStatus.RolledBack)
+                                throw new InvalidOperationException("Transaction group did not report RolledBack");
+                            if (!outcome.Committed && group.HasStarted() && group.GetStatus() != TransactionStatus.RolledBack)
+                                throw new InvalidOperationException("Transaction group outcome is not RolledBack");
+                        }
+                        finally { group.Dispose(); }
                     }
                     catch (Exception e) { throw new RollbackFailedException(e, outcome.OpenTransaction); }
-                    finally { group.Dispose(); }
                 }
             }
             return outcome;
@@ -203,7 +263,8 @@ namespace AstraRevitBridge
         sealed class ChangeMonitor
         {
             readonly Document target;
-            public bool TargetChanged;
+            public bool TargetChanged, Failed, NestedRollback, Collect = true;
+            public readonly ScriptChanges Changes = new ScriptChanges();
             public readonly List<string> Foreign = new List<string>();
             public readonly List<string> Warnings = new List<string>();
 
@@ -214,9 +275,21 @@ namespace AstraRevitBridge
 
             public void OnDocumentChanged(object sender, DocumentChangedEventArgs e)
             {
+                if (e.Operation == UndoOperation.TransactionRolledBack)
+                    return;
                 var changed = e.GetDocument();
                 if (changed.Equals(target))
+                {
+                    if (!Collect)
+                        return;
+                    if (e.Operation == UndoOperation.TransactionGroupRolledBack)
+                    {
+                        NestedRollback = true;
+                        return;
+                    }
                     TargetChanged = true;
+                    Changes.Record(e.GetAddedElementIds().Select(x => x.Value), e.GetModifiedElementIds().Select(x => x.Value), e.GetDeletedElementIds().Select(x => x.Value));
+                }
                 else if (!Foreign.Contains(changed.Title))
                     Foreign.Add(changed.Title);
             }
@@ -244,6 +317,7 @@ namespace AstraRevitBridge
                     e.SetProcessingResult(FailureProcessingResult.Continue);
                     return;
                 }
+                Failed = true;
                 var options = accessor.GetFailureHandlingOptions();
                 options.SetClearAfterRollback(true);
                 accessor.SetFailureHandlingOptions(options);

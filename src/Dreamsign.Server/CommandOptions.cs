@@ -28,8 +28,14 @@ public sealed record CommandOptions(string Command, string DataDirectory, string
                 replace = true;
                 continue;
             }
+            if (args[i] == "--preview")
+            {
+                if (!values.TryAdd("preview", "true"))
+                    throw new ArgumentException("Duplicate --preview");
+                continue;
+            }
             var key = args[i].StartsWith("--", StringComparison.Ordinal) ? args[i][2..] : "";
-            if (!new[] { "data-dir", "profile", "document", "path", "pid", "plugin-dir", "manifest-dir", "client", "max-output", "skills-dir" }.Contains(key) || i + 1 >= args.Length || args[i + 1].StartsWith("--", StringComparison.Ordinal))
+            if (!new[] { "data-dir", "profile", "document", "path", "pid", "plugin-dir", "manifest-dir", "client", "max-output", "skills-dir", "apply" }.Contains(key) || i + 1 >= args.Length || args[i + 1].StartsWith("--", StringComparison.Ordinal))
                 throw new ArgumentException("Invalid option: " + args[i]);
             if (!values.TryAdd(key, args[++i]))
                 throw new ArgumentException("Duplicate option: " + key);
@@ -41,13 +47,17 @@ public sealed record CommandOptions(string Command, string DataDirectory, string
             "serve" or "catalog" => ["data-dir", "profile"],
             "connect" => ["data-dir", "profile", "client"],
             "setup-install" or "setup-rollback" or "setup-uninstall" => ["data-dir", "manifest-dir"],
-            "run" => ["data-dir", "file", "max-output"],
+            "run" => ["data-dir", "file", "max-output", "preview", "apply"],
             "api" => ["word"],
             "install-skill" => ["client", "skills-dir"],
             _ => ["data-dir"]
         };
         if (values.Keys.Any(k => !allowed.Contains(k)) || (replace && command != "install"))
             throw new ArgumentException("Option does not apply to this command");
+        if (values.ContainsKey("preview") && values.ContainsKey("apply"))
+            throw new ArgumentException("--preview and --apply cannot be combined");
+        if (values.TryGetValue("apply", out var planId) && string.IsNullOrWhiteSpace(planId))
+            throw new ArgumentException("--apply requires a plan ID");
         if (values.TryGetValue("max-output", out var maxOutput))
             _ = CodeModeCommands.ParseMaxOutput(maxOutput);
         var profile = values.GetValueOrDefault("profile") ?? Environment.GetEnvironmentVariable("ASTRA_MCP_PROFILE") ?? "workflow";

@@ -1,29 +1,50 @@
 ---
 name: dreamsign-revit-code-mode
-description: Read a Revit 2027 model through Dreamsign Revit Code Mode by writing a short C# script and running it with Dreamsign.Revit.Mcp.exe. Use for any question about the open Revit project (counts, schedules, elements without a value, levels, dimensions) instead of MCP tool calls.
+description: Read or edit the authorized open Revit 2027 model with a short C# script run by Dreamsign.Revit.Mcp.exe. Preview script writes before applying them from Codex.
 ---
 
-# Dreamsign Revit Code Mode (read)
+# Dreamsign Revit Code Mode
 
 You write a C# script (`.csx`), the Revit add-in runs it inside Revit against the
 authorized project, and only what the script prints comes back. Filter, loop and
 aggregate inside the script, not in the conversation.
 
+Use the Autodesk Revit API directly from a C# script whenever it can satisfy
+the request within the authorized scope of Code Mode. Consider Dynamo when the
+user explicitly requests it or the task requires a Dynamo graph or a
+Dynamo-specific capability.
+
 ## Commands
 
-All commands print one line of JSON and exit non-zero on failure. In PowerShell, run a
-quoted executable path with the call operator: `& "C:\...\Dreamsign.Revit.Mcp.exe" status`.
+Commands print one line of JSON. Invalid command-line syntax is reported on standard
+error. Failures exit non-zero. In PowerShell, run a quoted executable path with the
+call operator `& "C:\...\Dreamsign.Revit.Mcp.exe" status`.
 
 | Command | Use |
 |---|---|
 | `Dreamsign.Revit.Mcp.exe status` | Target document, revision, `document_token`. Run first. |
 | `Dreamsign.Revit.Mcp.exe run FILE.csx` | Run a script in read mode. Output capped at 8000 characters. |
 | `Dreamsign.Revit.Mcp.exe run FILE.csx --max-output N` | Same, cap N (256 to 100000). Raise only when needed. |
+| `Dreamsign.Revit.Mcp.exe run FILE.csx --preview` | Simulate a write and roll back its model changes. Review `changes` and capture `plan_id`. |
+| `Dreamsign.Revit.Mcp.exe run FILE.csx --apply PLAN_ID` | Apply the exact previewed script to the same document, revision and active view. |
 | `Dreamsign.Revit.Mcp.exe api [WORD]` | Dreamsign helper signatures, optionally filtered. |
 | `Dreamsign.Revit.Mcp.exe install-skill` | Install or update this skill for Claude Code and Codex; add `--client Claude` or `--client Codex` for one. |
 
 Result: `{"success":true,"output":[...],"truncated":false,"return":...,"elapsed_ms":..,"warnings":[]}`.
 `truncated:true` means later output was dropped: print less, or aggregate.
+
+## Editing from Codex
+
+For an authorized write, run `status` first and verify the target. In the script,
+open a `Transaction` on `Doc`, dispose it with `using`, and verify that `Commit()`
+returns `TransactionStatus.Committed`. Use element IDs and queries for selection.
+Run with `--preview` and review the created count and the IDs of modified or
+deleted elements. Run the exact same file with `--apply` and the returned
+`plan_id` when the preview matches the requested change. Both commands run
+without a click or confirmation in Revit. The plan is valid for five minutes
+and can be executed once. Applying commits the edit in Revit without saving the
+file. Keep scripts deterministic and keep external side effects out of a preview.
+Write scripts must be self-contained. The compiler rejects `#load` and `#r`.
 
 ## Script surface
 
@@ -40,13 +61,14 @@ Result: `{"success":true,"output":[...],"truncated":false,"return":...,"elapsed_
 
 - Print only what answers the question. Never dump whole elements or parameter lists.
 - Prefer counts and short tables; round numbers (`Math.Round(x, 3)`).
-- Read mode only: any model change is undone and the run fails.
+- Plain `run` is read-only. If a script commits model changes in read mode, the host rolls them back and returns an error.
 - Never touch `Doc.Application.Documents` or another open document.
 - `await` is rejected at compile time: scripts run synchronously on the Revit thread.
 - A 90 s limit is checked automatically in every loop, method, local function and lambda block.
 - Rejected at compile time (`DS0001`): `TaskDialog`, `Document.Save/SaveAs/Close`,
-  `UIDocument.SaveAndClose`, `OpenAndActivateDocument`, `OpenDocumentFile`, `PostCommand`,
-  `System.Diagnostics.Process`. This is a guardrail against accidents, not a security sandbox.
+  `SynchronizeWithCentral`, `ReloadLatest`, `UIDocument.SaveAndClose`,
+  `OpenAndActivateDocument`, `OpenDocumentFile`, `PostCommand`, interactive picks and
+  placement, and `System.Diagnostics.Process`. This guardrail covers accidental calls.
 
 ## Errors
 
@@ -55,8 +77,10 @@ Result: `{"success":true,"output":[...],"truncated":false,"return":...,"elapsed_
 | `COMPILE_ERROR` | `diagnostics` give `(line,col): CSxxxx message` (or `DS0001`/`DS0002` for blocked APIs and `await`). Fix the script; Revit was not touched. |
 | `COMPILE_TIMEOUT` | Compilation took over 20 s or another one is still running. Retry once. |
 | `WRITE_IN_READ_MODE` | The script changed the model; changes were undone. Remove the write. |
+| `PLAN_NOT_FOUND` / `PLAN_EXPIRED` / `PLAN_STALE` / `SCRIPT_CHANGED` | Verify the target and preview the intended script again. |
+| `PREVIEW_MISMATCH` | The replay produced different element effects and was rolled back. Inspect the result before preparing a new preview. |
 | `FOREIGN_DOCUMENT_CHANGED` | Another document was changed and NOT undone. Tell the owner; list `documents`. |
-| `SCRIPT_ERROR` / `SCRIPT_TIMEOUT` | Exception or 90 s limit; nothing changed. Narrow the query. |
+| `SCRIPT_ERROR` / `SCRIPT_TIMEOUT` | Script or Revit failure, timeout, or nested group rollback. Check `changes_applied` and fix the script before a new preview. |
 | `ROLLBACK_FAILED` | Outcome unknown (`open_transaction:true` if the script left one open). Run `status`, inspect, tell the owner. |
 | `TIMEOUT_OUTCOME_UNKNOWN` | Revit did not answer in time. Run `status` and re-read; never re-run a write. |
 | `TARGET_UNAVAILABLE`, `BRIDGE_UNAVAILABLE` | Revit or the project is not open. Ask the owner. |

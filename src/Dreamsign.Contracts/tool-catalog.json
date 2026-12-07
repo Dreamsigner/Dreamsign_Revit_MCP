@@ -5274,33 +5274,80 @@
     "name": "run_script",
     "description": "Code Mode only: run a C# script inside Revit and return its capped output. Never published in MCP profiles.",
     "inputSchema": {
-      "type": "object",
-      "properties": {
-        "source": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 204800
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "source": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 204800
+            },
+            "mode": {
+              "type": "string",
+              "enum": [
+                "read",
+                "preview"
+              ]
+            },
+            "document_token": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "max_output": {
+              "type": "integer",
+              "minimum": 256,
+              "maximum": 100000
+            }
+          },
+          "required": [
+            "source",
+            "mode"
+          ],
+          "additionalProperties": false
         },
-        "mode": {
-          "type": "string",
-          "enum": [
-            "read"
-          ]
-        },
-        "max_output": {
-          "type": "integer",
-          "minimum": 256,
-          "maximum": 100000
+        {
+          "type": "object",
+          "properties": {
+            "source": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 204800
+            },
+            "mode": {
+              "type": "string",
+              "enum": [
+                "apply"
+              ]
+            },
+            "plan_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "document_token": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "max_output": {
+              "type": "integer",
+              "minimum": 256,
+              "maximum": 100000
+            }
+          },
+          "required": [
+            "source",
+            "mode",
+            "plan_id"
+          ],
+          "additionalProperties": false
         }
-      },
-      "required": [
-        "source",
-        "mode"
-      ],
-      "additionalProperties": false
+      ]
     },
     "annotations": {
-      "readOnlyHint": true,
+      "readOnlyHint": false,
       "openWorldHint": false
     }
   }
