@@ -13,11 +13,14 @@ namespace AstraRevitBridge
     {
         private const int DeadlineCheckInterval = 256;
 
-        internal RevitScriptGlobals(UIDocument uiDoc, ScriptOutput output)
+        private readonly Func<string, string, CurveLoop, FamilyInstance> createMassSurface;
+
+        internal RevitScriptGlobals(UIDocument uiDoc, ScriptOutput output, Func<string, string, CurveLoop, FamilyInstance> createMassSurface)
         {
             UiDoc = uiDoc;
             Doc = uiDoc.Document;
             Out = output;
+            this.createMassSurface = createMassSurface;
         }
 
         public Document Doc
@@ -84,6 +87,15 @@ namespace AstraRevitBridge
             CheckDeadline();
             var name = s ?? "";
             return name.StartsWith(ToolCatalog.TestProjectPrefix, StringComparison.Ordinal) ? name : ToolCatalog.TestProjectPrefix + name;
+        }
+
+        /// <summary>Creates and places a single-face loadable conceptual mass; write modes only.</summary>
+        public FamilyInstance CreateMassSurface(string name, string templatePath, CurveLoop outline)
+        {
+            CheckDeadline();
+            if (createMassSurface == null)
+                throw new InvalidOperationException("CreateMassSurface requires --preview or --apply");
+            return createMassSurface(name, templatePath, outline);
         }
 
         /// <summary>Same check the compiler inserts into loops: throws <see cref="ScriptTimeoutException"/> past the host's deadline.</summary>

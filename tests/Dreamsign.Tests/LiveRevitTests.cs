@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Dreamsign.Contracts;
 using Dreamsign.Server;
@@ -9,15 +10,56 @@ namespace Dreamsign.Tests;
 
 public sealed class LiveRevitFactAttribute : FactAttribute
 {
-    public LiveRevitFactAttribute()
+    public LiveRevitFactAttribute(string? requiredVariable = null)
     {
         if (Environment.GetEnvironmentVariable("DREAMSIGN_RUN_REVIT_TESTS") != "1")
             Skip = "Opt-in only: requires the matching Revit bridge and a dedicated saved Dreamsign_MCP_* project";
+        else if (requiredVariable is not null && string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(requiredVariable)))
+            Skip = $"Requires {requiredVariable}";
     }
 }
 
 public sealed class LiveRevitTests
 {
+    [LiveRevitFact("DREAMSIGN_REVIT_MASS_TEMPLATE")]
+    public async Task CodeModePreviewsAVerticalLoadableMassSurfaceAndRollsItBack()
+    {
+        var template = Environment.GetEnvironmentVariable("DREAMSIGN_REVIT_MASS_TEMPLATE")
+            ?? throw new InvalidOperationException("Set DREAMSIGN_REVIT_MASS_TEMPLATE to the conceptual mass template");
+        var data = Environment.GetEnvironmentVariable("DREAMSIGN_REVIT_TEST_DATA_DIR")
+            ?? throw new InvalidOperationException("DREAMSIGN_REVIT_TEST_DATA_DIR must point to a configured test target");
+        var store = new StateStore(data);
+        Assert.StartsWith(ToolCatalog.TestProjectPrefix, store.Target.Document);
+        Assert.StartsWith(ToolCatalog.TestProjectPrefix, Path.GetFileNameWithoutExtension(store.Target.Path));
+        var runtime = new BridgeRuntime(store, new NamedPipeTransport(CodeModeCommands.ClientTimeout), ToolCatalog.CodeModeOperations);
+        var name = ToolCatalog.TestProjectPrefix + Guid.NewGuid().ToString("N");
+        var script = $$"""
+            var points = new[] {
+                new XYZ(M(13), M(7), M(2)), new XYZ(M(15), M(7), M(2)),
+                new XYZ(M(15), M(7), M(4)), new XYZ(M(14), M(7), M(5)),
+                new XYZ(M(13), M(7), M(5))
+            };
+            var outline = new CurveLoop();
+            for (var i = 0; i < points.Length; i++)
+                outline.Append(Line.CreateBound(points[i], points[(i + 1) % points.Length]));
+            var instance = CreateMassSurface("{{name}}", {{JsonSerializer.Serialize(template)}}, outline);
+            return instance.Symbol.Family.IsConceptualMassFamily && !instance.Symbol.Family.IsInPlace;
+            """;
+        var preview = await runtime.HandleAsync("run_script", new JsonObject { ["source"] = script, ["mode"] = "preview" });
+        Assert.True(preview["success"]?.GetValue<bool>(), preview.ToJsonString());
+        Assert.True(preview["return"]!.GetValue<bool>());
+        Assert.False(preview["changes_applied"]!.GetValue<bool>());
+        Assert.True(preview["changes"]!["created"]!.GetValue<int>() > 0);
+
+        var read = await runtime.HandleAsync("run_script", new JsonObject
+        {
+            ["source"] = $$"""return Elements<Family>().Any(family => family.Name == "{{name}}");""",
+            ["mode"] = "read"
+        });
+        Assert.True(read["success"]?.GetValue<bool>(), read.ToJsonString());
+        Assert.False(read["return"]!.GetValue<bool>());
+    }
+
     [LiveRevitFact]
     public async Task CodeModePreviewRollsBackAndApplyConsumesThePlan()
     {

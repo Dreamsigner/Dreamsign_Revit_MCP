@@ -98,6 +98,27 @@ public class ScriptPlanTests
         Assert.Equal(8, saved["modified_ids"]!.AsArray().Single()!.GetValue<long>());
     }
 
+    [Fact]
+    public void ApplyEffectsMustUseTheSameTemplateContentsAsThePreview()
+    {
+        var store = new ScriptPlanStore();
+        var changes = new ScriptChanges();
+        changes.Record([100], [], []);
+        changes.RecordInput("first-template");
+        var preview = store.Create("script", Target, changes);
+        changes.RecordInput("second-template");
+        preview.Changes.RecordInput("different-template");
+
+        Assert.Null(store.Consume(preview.Id, "script", Target, out var plan));
+        var apply = new ScriptChanges();
+        apply.Record([200], [], []);
+        apply.RecordInput("first-template");
+        var saved = Assert.IsType<ScriptPlan>(plan).Changes;
+        Assert.True(saved.Matches(apply));
+        apply.RecordInput("second-template");
+        Assert.False(saved.Matches(apply));
+    }
+
     private sealed class PlanClock : TimeProvider
     {
         public long Timestamp

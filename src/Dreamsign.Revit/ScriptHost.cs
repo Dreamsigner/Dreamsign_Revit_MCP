@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
+using System.Security.Cryptography;
 using System.Text.Json.Nodes;
 using System.Threading;
 using Autodesk.Revit.DB;
@@ -112,7 +114,20 @@ namespace AstraRevitBridge
             try
             {
                 SynchronizationContext.SetSynchronizationContext(null);
-                var globals = new RevitScriptGlobals(ui.ActiveUIDocument, output);
+                FamilyInstance CreateMassSurface(string name, string templatePath, CurveLoop outline)
+                {
+                    if (!Path.IsPathFullyQualified(templatePath) ||
+                        !string.Equals(Path.GetExtension(templatePath), ".rft", StringComparison.OrdinalIgnoreCase))
+                        throw new ArgumentException("An absolute conceptual mass template (.rft) path is required", nameof(templatePath));
+
+                    using var template = File.OpenRead(templatePath);
+                    monitor.Changes.RecordInput(Convert.ToHexString(SHA256.HashData(template)));
+                    template.Position = 0;
+                    ScriptDeadline.Check();
+                    return ConceptualMassSurface.Create(doc, name, template, outline, monitor.TemporaryDocuments.Add);
+                }
+
+                var globals = new RevitScriptGlobals(ui.ActiveUIDocument, output, writing ? CreateMassSurface : null);
                 var outcome = RunGuarded(doc, script, globals, mode, monitor, plan, ui, context.ViewId);
                 if (outcome.Committed)
                     changed();
@@ -267,6 +282,7 @@ namespace AstraRevitBridge
             public readonly ScriptChanges Changes = new ScriptChanges();
             public readonly List<string> Foreign = new List<string>();
             public readonly List<string> Warnings = new List<string>();
+            public readonly List<Document> TemporaryDocuments = new List<Document>();
 
             public ChangeMonitor(Document target)
             {
@@ -290,7 +306,7 @@ namespace AstraRevitBridge
                     TargetChanged = true;
                     Changes.Record(e.GetAddedElementIds().Select(x => x.Value), e.GetModifiedElementIds().Select(x => x.Value), e.GetDeletedElementIds().Select(x => x.Value));
                 }
-                else if (!Foreign.Contains(changed.Title))
+                else if (!TemporaryDocuments.Contains(changed) && !Foreign.Contains(changed.Title))
                     Foreign.Add(changed.Title);
             }
 

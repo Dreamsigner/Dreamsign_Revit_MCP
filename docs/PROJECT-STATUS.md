@@ -12,6 +12,11 @@ document autorisé. Le complément Revit 2027 compile et 148 tests hors Revit
 passent pour cette version. La sélection et l’exécution des nouveaux formats
 dans Revit restent à valider. Voir le [guide Code Mode](DEVELOPMENT.md#dreamsign-revit-code-mode).
 
+Le helper `CreateMassSurface` crée une [surface de volume chargeable](DEVELOPMENT.md#créer-une-surface-de-volume-chargeable)
+dans l’aperçu ou l’application de Code Mode. Le complément compile et les
+149 tests hors Revit passent. Un essai natif opt-in sur un projet dédié vérifie
+la création d’une face verticale et l’annulation de l’aperçu.
+
 - La [version 0.6.0](https://github.com/Dreamsigner/Dreamsign_Revit_MCP/releases/tag/v0.6.0)
   est publiée en version stable depuis le 18 octobre 2026. L’EXE, sa provenance et
   son SHA-256 sont disponibles ; un téléchargement public complet a été vérifié.

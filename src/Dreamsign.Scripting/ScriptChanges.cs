@@ -9,6 +9,7 @@ public sealed class ScriptChanges
     private readonly HashSet<long> created = [];
     private readonly HashSet<long> modified = [];
     private readonly HashSet<long> deleted = [];
+    private readonly List<string> inputs = [];
 
     public int Created => created.Count;
     public int Modified => modified.Count;
@@ -37,9 +38,13 @@ public sealed class ScriptChanges
         }
     }
 
+    /// <summary>Records the fingerprint of a file used by a trusted script helper.</summary>
+    public void RecordInput(string fingerprint) => inputs.Add(fingerprint);
+
     /// <summary>New elements can receive different IDs when the script is run again.</summary>
     public bool Matches(ScriptChanges other) => Created == other.Created
-        && modified.SetEquals(other.modified) && deleted.SetEquals(other.deleted);
+        && modified.SetEquals(other.modified) && deleted.SetEquals(other.deleted)
+        && inputs.SequenceEqual(other.inputs, StringComparer.Ordinal);
 
     public JsonObject Summary() => new()
     {
@@ -57,6 +62,7 @@ public sealed class ScriptChanges
         copy.created.UnionWith(created);
         copy.modified.UnionWith(modified);
         copy.deleted.UnionWith(deleted);
+        copy.inputs.AddRange(inputs);
         return copy;
     }
 

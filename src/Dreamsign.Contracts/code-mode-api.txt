@@ -8,6 +8,7 @@ IEnumerable<T> Elements<T>() where T : Element
 IEnumerable<Element> OfCategory(BuiltInCategory c)
 Element ById(long id)
 string TestName(string s)
+FamilyInstance CreateMassSurface(string name, string templatePath, CurveLoop outline)
 void Out.Text(string text)
 void Out.Row(params object[] values)
 void Out.Table(IEnumerable<object[]> rows, params string[] headers)

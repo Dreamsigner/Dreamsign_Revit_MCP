@@ -59,6 +59,7 @@ Write scripts must be self-contained. The compiler rejects `#load` and `#r`.
   `Autodesk.Revit.UI` are imported.
 - Units: `M(meters)` to internal, `ToM(length)`, `ToM2(area)` to metres.
 - Queries: `Elements<T>()`, `OfCategory(BuiltInCategory)`, `ById(long)`.
+- `CreateMassSurface(name, templatePath, outline)` creates and places a loadable conceptual mass with one planar face. Use a unique family name, an absolute path to a conceptual mass `.rft`, and a closed planar `CurveLoop` in project coordinates (Revit internal units). Call it in preview and apply without opening a transaction around it. Read the returned `FamilyInstance.Id` from the apply result.
 - Output: `Out.Text(s)`, `Out.Row(a, b, ...)`, `Out.Table(rows, "col", ...)`, `Out.Count("label", n)`.
   A `return` value is added to the result and counts toward the cap.
 - `TestName(s)` adds the `Dreamsign_MCP_` prefix.
@@ -69,6 +70,7 @@ Write scripts must be self-contained. The compiler rejects `#load` and `#r`.
 - Prefer counts and short tables; round numbers (`Math.Round(x, 3)`).
 - Plain `run` is read-only. If a script commits model changes in read mode, the host rolls them back and returns an error.
 - Never touch `Doc.Application.Documents` or another open document.
+- For a loadable mass surface, let `CreateMassSurface` manage its temporary family document and verify the placed face. A template change between preview and apply invalidates the comparison and rolls back the project changes.
 - `await` is rejected at compile time: scripts run synchronously on the Revit thread.
 - A 90 s limit is checked automatically in every loop, method, local function and lambda block.
 - Rejected at compile time (`DS0001`): `TaskDialog`, `Document.Save/SaveAs/Close`,

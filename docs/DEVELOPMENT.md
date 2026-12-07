@@ -51,6 +51,25 @@ annulation de groupe imbriqué rend le suivi des éléments incertain et fait é
 la simulation ou l’application. Après `TIMEOUT_OUTCOME_UNKNOWN` ou
 `ROLLBACK_FAILED`, lire l’état du modèle avant toute nouvelle écriture.
 
+### Créer une surface de volume chargeable
+
+Le script prépare une `CurveLoop` fermée et plane dans les coordonnées du
+projet, en unités internes Revit, puis appelle le helper hors transaction.
+Utiliser un nom de famille inédit et le chemin absolu d’un gabarit de volume
+conceptuel `.rft`. Dans une installation française, le gabarit standard
+s’appelle `Volume métrique.rft` et se trouve dans le dossier `Volume conceptuel`.
+
+```csharp
+var instance = CreateMassSurface("Surface de façade", templatePath, outline);
+Out.Row(instance.Id.Value, instance.Symbol.Family.Name);
+```
+
+Le helper crée une famille de volume chargeable, place une instance et vérifie
+la face dans le projet. Il gère le document de famille et les fichiers
+temporaires. L’aperçu annule les écritures dans le projet. Si le contenu du
+gabarit change avant l’application, la comparaison échoue et annule les
+écritures. L’identifiant à conserver est celui retourné par `--apply`.
+
 Le complément référence `Dreamsign.Scripting`, seul projet qui dépend de Roslyn
 (`Microsoft.CodeAnalysis.CSharp.Scripting`). Server et Contracts n’en dépendent pas ;
 `ArchitectureTests` le vérifie. La compilation du complément copie
@@ -87,14 +106,17 @@ Dreamsign.Revit.Mcp.exe configure --document TITRE --path CHEMIN_ABSOLU_RVT --pi
 
 Dans le terminal de test, définir `DREAMSIGN_RUN_REVIT_TESTS=1`,
 `DREAMSIGN_REVIT_TEST_DATA_DIR` vers ce dossier et `DREAMSIGN_TEST_SERVER_EXE`
-vers le serveur publié, puis exécuter :
+vers le serveur publié. Définir aussi `DREAMSIGN_REVIT_MASS_TEMPLATE` avec le
+chemin absolu d’un gabarit de volume conceptuel pour l’aperçu de la surface,
+puis exécuter :
 
 ```text
 dotnet test tests/Dreamsign.Tests/Dreamsign.Tests.csproj -c Release --filter FullyQualifiedName~LiveRevitTests
 ```
 
-Ces tests lisent le document et créent un niveau temporaire, vérifient les plans
-et captures, puis suppriment ce seul niveau. Ils ne sauvegardent pas le modèle.
+Ces tests lisent le document, vérifient l’annulation de l’aperçu d’une famille de
+volume, créent des niveaux temporaires pour vérifier les plans et captures,
+puis retirent ces niveaux. Ils ne sauvegardent pas le modèle.
 Un échec de transport peut laisser un élément temporaire à vérifier avant de
 recommencer. Ils ne créent ni ne ferment d’instance Revit.
 
