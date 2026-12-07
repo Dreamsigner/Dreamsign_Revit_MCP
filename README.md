@@ -50,9 +50,15 @@ Les dimensions sont en mètres et les surfaces en m².
 Dreamsign Revit Code Mode est une autre façon de travailler, en cours de
 développement (non publiée en 0.6.0) : au lieu d’appeler des outils MCP,
 l’assistant écrit un court script C#, le complément l’exécute dans Revit contre
-le projet autorisé et renvoie la sortie du script. La commande `run` sans
+le document autorisé et renvoie la sortie du script. La commande `run` sans
 option fonctionne en **lecture seule**. Pour préparer et appliquer une écriture,
 voir le [guide de développement](docs/DEVELOPMENT.md#dreamsign-revit-code-mode).
+
+La version de développement accepte les projets (`.rvt`), les familles (`.rfa`),
+les gabarits de projet (`.rte`) et les gabarits de famille (`.rft`) ouverts
+directement dans Revit avec leur chemin de fichier. Dans le panneau Dreamsign MCP,
+cliquer sur **Utiliser ce document** pour autoriser le document actif. Si Revit crée
+un nouveau document à partir d’un gabarit, enregistrer d’abord ce document.
 
 Avec **Claude Code** ou **Codex**, installer le guide de l’assistant :
 

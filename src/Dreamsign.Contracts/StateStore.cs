@@ -18,16 +18,25 @@ public sealed class StateStore(string directory)
     public JsonObject Read()
     {
         if (!File.Exists(StatePath))
-            throw new InvalidOperationException("Configure a target first: Dreamsign.Revit.Mcp configure --document TITLE --path ABSOLUTE_RVT_PATH");
+            throw new InvalidOperationException("Configure a target first: Dreamsign.Revit.Mcp configure --document TITLE --path ABSOLUTE_REVIT_PATH");
         return JsonNode.Parse(File.ReadAllText(StatePath))!.AsObject();
     }
     public BridgeTarget Target => BridgeTarget.FromJson(Read()["target"]!.AsObject());
-    public void SelectProject(string document, string path, int pid, bool isFamily)
+    private static readonly HashSet<string> DocumentExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
-        if (isFamily || !Path.IsPathFullyQualified(path) || !path.EndsWith(".rvt", StringComparison.OrdinalIgnoreCase) || !File.Exists(path))
-            throw new ArgumentException("Ouvrez un projet Revit enregistré avant de le sélectionner.");
+        ".rvt", ".rfa", ".rte", ".rft"
+    };
+    public static bool IsSupportedDocumentPath(string path) =>
+        Path.IsPathFullyQualified(path) && DocumentExtensions.Contains(Path.GetExtension(path)) && File.Exists(path);
+
+    public BridgeTarget SelectDocument(string document, string path, int? pid = null)
+    {
+        if (!IsSupportedDocumentPath(path))
+            throw new ArgumentException("Sélectionnez un fichier Revit existant (.rvt, .rfa, .rte ou .rft) avec un chemin absolu.");
+        var target = new BridgeTarget(document, Path.GetFullPath(path), pid);
         using var lease = AcquireLease();
-        Configure(new(document, Path.GetFullPath(path), pid));
+        Configure(target);
+        return target;
     }
     public void Configure(BridgeTarget target)
     {

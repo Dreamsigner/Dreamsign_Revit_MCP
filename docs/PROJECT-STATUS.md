@@ -5,6 +5,13 @@ les sources, Git et les résultats des contrôles priment sur cette photographie
 
 ## Où en est le projet ?
 
+En développement sur `main`, Code Mode accepte les documents Revit enregistrés
+(`.rvt`, `.rfa`, `.rte`, `.rft`). La commande `run` reste en lecture seule
+par défaut. Le parcours `--preview` puis `--apply` permet de modifier le
+document autorisé. Le complément Revit 2027 compile et 148 tests hors Revit
+passent pour cette version. La sélection et l’exécution des nouveaux formats
+dans Revit restent à valider. Voir le [guide Code Mode](DEVELOPMENT.md#dreamsign-revit-code-mode).
+
 - La [version 0.6.0](https://github.com/Dreamsigner/Dreamsign_Revit_MCP/releases/tag/v0.6.0)
   est publiée en version stable depuis le 18 octobre 2026. L’EXE, sa provenance et
   son SHA-256 sont disponibles ; un téléchargement public complet a été vérifié.

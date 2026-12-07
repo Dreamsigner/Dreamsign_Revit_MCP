@@ -90,7 +90,7 @@ namespace AstraRevitBridge
         {
             var mode = arguments["mode"]?.GetValue<string>() ?? "read";
             var writing = mode != "read";
-            if (writing && (doc.IsReadOnly || doc.IsFamilyDocument || doc.IsModifiable))
+            if (writing && (doc.IsReadOnly || doc.IsModifiable))
                 return ScriptResult.Failure("DOCUMENT_UNAVAILABLE", "The document is unavailable for a script transaction");
             var script = compiled as CompiledScript ?? throw new InvalidOperationException("Script was not compiled before execution");
             var context = new ScriptPlanContext(token, revision, ui.ActiveUIDocument.ActiveView.Id.Value);

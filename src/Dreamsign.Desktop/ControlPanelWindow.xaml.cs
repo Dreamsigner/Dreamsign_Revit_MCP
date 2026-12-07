@@ -21,7 +21,7 @@ public partial class ControlPanelWindow : Window
         this.connect = connect;
         Refresh();
         if (!state.CanSelect)
-            FeedbackText.Text = "Ouvrez un projet enregistré pour commencer.";
+            FeedbackText.Text = "Ouvrez un document Revit enregistré pour commencer.";
         else if (state.ServerExecutable is null)
             FeedbackText.Text = "Le serveur installé est introuvable. Relancez l’installateur.";
         else if (state.IsTarget)
@@ -39,16 +39,16 @@ public partial class ControlPanelWindow : Window
         ActivePathText.Text = state.ActivePath;
         ActivePathText.ToolTip = state.ActivePath;
         UseProjectButton.IsEnabled = state.CanSelect;
-        UseProjectButton.ToolTip = state.CanSelect ? "Autoriser le MCP à utiliser ce projet." : "Ouvrez un projet et enregistrez-le au format RVT.";
-        TargetText.Text = state.IsTarget ? "✓ Ce projet est la cible du MCP." : "Cible actuelle : " + state.TargetProject;
-        TargetBadgeText.Text = state.IsTarget ? "Projet autorisé" : "À sélectionner";
+        UseProjectButton.ToolTip = state.CanSelect ? "Autoriser le MCP à utiliser ce document." : "Ouvrez un document Revit enregistré.";
+        TargetText.Text = state.IsTarget ? "✓ Ce document est la cible du MCP." : "Cible actuelle : " + state.TargetProject;
+        TargetBadgeText.Text = state.IsTarget ? "Document autorisé" : "À sélectionner";
         TargetBadge.Background = (System.Windows.Media.Brush)FindResource(state.IsTarget ? "AccentTint" : "Canvas");
         TargetBadgeText.Foreground = (System.Windows.Media.Brush)FindResource(state.IsTarget ? "Accent" : "MutedInk");
         ConnectButton.IsEnabled = state.IsTarget && state.ServerExecutable is not null;
         UseProjectButton.Style = state.IsTarget ? (Style)FindResource(typeof(System.Windows.Controls.Button)) : (Style)FindResource("PrimaryButton");
         ConnectButton.Style = state.IsTarget ? (Style)FindResource("PrimaryButton") : (Style)FindResource(typeof(System.Windows.Controls.Button));
         ConnectButton.ToolTip = state.ServerExecutable is null ? "Le serveur est introuvable. Relancez l’installateur."
-            : !state.IsTarget ? "Choisissez d’abord le projet de travail." : "Sauvegarder et configurer cet assistant.";
+            : !state.IsTarget ? "Choisissez d’abord le document de travail." : "Sauvegarder et configurer cet assistant.";
         System.Windows.Controls.ToolTipService.SetShowOnDisabled(ConnectButton, true);
         ContactText.Text = "Dernier contact : " + state.LastContact;
         StorageText.Text = "Données de cet utilisateur : " + state.DataDirectory;
@@ -65,7 +65,7 @@ public partial class ControlPanelWindow : Window
     private void SelectProject(object sender, RoutedEventArgs args) => Run(() =>
     {
         select();
-        FeedbackText.Text = "Projet sélectionné. Activer un autre fichier ne changera pas cette autorisation.";
+        FeedbackText.Text = "Document autorisé.";
     });
     private void ConnectClient(object sender, RoutedEventArgs args) => Run(() =>
     {
@@ -75,10 +75,10 @@ public partial class ControlPanelWindow : Window
     private void Diagnose(object sender, RoutedEventArgs args) => Run(() =>
     {
         Refresh();
-        FeedbackText.Text = !state.CanSelect ? "Le projet actif doit être un fichier RVT enregistré."
+        FeedbackText.Text = !state.CanSelect ? "Le document actif doit être un fichier Revit enregistré."
             : state.ServerExecutable is null ? "Le serveur installé est introuvable. Relancez l’installateur."
-            : !state.IsTarget ? "Le bridge fonctionne. Cliquez sur « Utiliser ce projet » pour autoriser ce fichier."
-            : "Le bridge est chargé, le serveur est installé et ce projet est ciblé. Le dernier contact indique un échange passé, pas une connexion permanente.";
+            : !state.IsTarget ? "Le bridge fonctionne. Cliquez sur « Utiliser ce document » pour autoriser ce fichier."
+            : "Le bridge est chargé, le serveur est installé et ce document est ciblé. Le dernier contact indique un échange passé, pas une connexion permanente.";
     });
     private void CopyConfiguration(object sender, RoutedEventArgs args) => Run(() =>
     {

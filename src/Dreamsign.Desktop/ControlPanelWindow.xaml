@@ -28,13 +28,13 @@
   </Border>
   <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="32,24,32,20">
    <StackPanel>
-    <TextBlock Text="Connexion au projet" FontSize="28" FontWeight="SemiBold"/>
-    <TextBlock Text="Votre projet Revit, relié à votre assistant." Foreground="{StaticResource MutedInk}" Margin="0,6,0,24"/>
+    <TextBlock Text="Connexion au document" FontSize="28" FontWeight="SemiBold"/>
+    <TextBlock Text="Votre document Revit, relié à votre assistant." Foreground="{StaticResource MutedInk}" Margin="0,6,0,24"/>
     <Border Style="{StaticResource GroupSurface}" Margin="0,0,0,16">
      <StackPanel>
       <Grid>
        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-       <TextBlock Text="01  /  Projet de travail" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
+       <TextBlock Text="01  /  Document de travail" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
        <Border x:Name="TargetBadge" Grid.Column="1" Background="{StaticResource Canvas}" CornerRadius="10" Padding="10,4">
         <TextBlock x:Name="TargetBadgeText" Text="À sélectionner" FontSize="11" Foreground="{StaticResource MutedInk}"/>
        </Border>
@@ -44,9 +44,9 @@
       <TextBlock x:Name="TargetText" Style="{StaticResource SecondaryText}" Margin="0,12,0,0"/>
       <Grid Margin="0,20,0,0">
        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="20"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-       <TextBlock Text="Changer d’onglet ne change pas le projet autorisé." Style="{StaticResource SecondaryText}" VerticalAlignment="Center"/>
-       <Button x:Name="UseProjectButton" Grid.Column="2" Content="Utiliser ce projet" Style="{StaticResource PrimaryButton}" Click="SelectProject"
-        AutomationProperties.Name="Utiliser le projet Revit actif"/>
+       <TextBlock Text="L’autorisation est liée au fichier sélectionné." Style="{StaticResource SecondaryText}" VerticalAlignment="Center"/>
+       <Button x:Name="UseProjectButton" Grid.Column="2" Content="Utiliser ce document" Style="{StaticResource PrimaryButton}" Click="SelectProject"
+        AutomationProperties.Name="Utiliser le document Revit actif"/>
       </Grid>
      </StackPanel>
     </Border>
@@ -79,7 +79,7 @@
   </ScrollViewer>
   <Border Grid.Row="2" Background="{StaticResource Surface}" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="32,16,32,20">
    <StackPanel>
-    <TextBlock x:Name="FeedbackText" Text="Choisissez le projet que votre assistant pourra utiliser." TextWrapping="Wrap" FontSize="12"
+    <TextBlock x:Name="FeedbackText" Text="Choisissez le document que votre assistant pourra utiliser." TextWrapping="Wrap" FontSize="12"
      AutomationProperties.LiveSetting="Polite" Margin="0,0,0,16"/>
     <Grid>
      <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>

@@ -5,9 +5,15 @@ description: Read or edit the authorized open Revit 2027 model with a short C# s
 
 # Dreamsign Revit Code Mode
 
-You write a C# script (`.csx`), the Revit add-in runs it inside Revit against the
-authorized project, and only what the script prints comes back. Filter, loop and
-aggregate inside the script, not in the conversation.
+The Revit add-in runs a C# script (`.csx`) against the authorized active
+document and returns the script output. Filter, loop and aggregate inside the
+script.
+
+Select the active document in the Dreamsign MCP panel. The document must have
+an existing Revit file path ending in `.rvt`, `.rfa`, `.rte` or `.rft`. If Revit
+creates an unsaved document from a template, save the new document before
+selecting it. Use APIs appropriate to the target, such as `Doc.FamilyManager`
+in a family document.
 
 Use the Autodesk Revit API directly from a C# script whenever it can satisfy
 the request within the authorized scope of Code Mode. Consider Dynamo when the
@@ -83,7 +89,7 @@ Write scripts must be self-contained. The compiler rejects `#load` and `#r`.
 | `SCRIPT_ERROR` / `SCRIPT_TIMEOUT` | Script or Revit failure, timeout, or nested group rollback. Check `changes_applied` and fix the script before a new preview. |
 | `ROLLBACK_FAILED` | Outcome unknown (`open_transaction:true` if the script left one open). Run `status`, inspect, tell the owner. |
 | `TIMEOUT_OUTCOME_UNKNOWN` | Revit did not answer in time. Run `status` and re-read; never re-run a write. |
-| `TARGET_UNAVAILABLE`, `BRIDGE_UNAVAILABLE` | Revit or the project is not open. Ask the owner. |
+| `TARGET_UNAVAILABLE`, `BRIDGE_UNAVAILABLE` | Check that the authorized document is active in Revit and the add-in is loaded. |
 
 ## Example: walls per level
 

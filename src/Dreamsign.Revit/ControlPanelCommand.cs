@@ -22,8 +22,7 @@ namespace AstraRevitBridge
                 {
                     var document = ui.ActiveUIDocument?.Document;
                     var path = document?.PathName ?? "";
-                    bool valid = document != null && !document.IsFamilyDocument && Path.IsPathFullyQualified(path)
-                        && path.EndsWith(".rvt", StringComparison.OrdinalIgnoreCase) && File.Exists(path);
+                    bool valid = document != null && StateStore.IsSupportedDocumentPath(path);
                     BridgeTarget target = null;
                     var store = new StateStore(directory);
                     if (File.Exists(store.StatePath))
@@ -32,7 +31,7 @@ namespace AstraRevitBridge
                         (!target.Pid.HasValue || target.Pid.Value == Environment.ProcessId) &&
                         string.Equals(Path.GetFullPath(target.Path), Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase);
                     var contact = App.LastContactUtc;
-                    return new PanelState(document?.Title ?? "Aucun projet ouvert", path, target?.Document ?? "Aucun projet sélectionné",
+                    return new PanelState(document?.Title ?? "Aucun document ouvert", path, target?.Document ?? "Aucun document sélectionné",
                         valid, same, contact.HasValue ? contact.Value.ToLocalTime().ToString("dd/MM HH:mm:ss") : "Aucun échange reçu",
                         directory, LocalSettings.InstalledServer(directory));
                 }
@@ -40,8 +39,8 @@ namespace AstraRevitBridge
                 {
                     var document = ui.ActiveUIDocument?.Document;
                     if (document == null)
-                        throw new ArgumentException("Ouvrez un projet Revit.");
-                    new StateStore(directory).SelectProject(document.Title, document.PathName, Environment.ProcessId, document.IsFamilyDocument);
+                        throw new ArgumentException("Ouvrez un document Revit.");
+                    new StateStore(directory).SelectDocument(document.Title, document.PathName, Environment.ProcessId);
                 }
                 void Connect(DesktopClient client, string profile)
                 {

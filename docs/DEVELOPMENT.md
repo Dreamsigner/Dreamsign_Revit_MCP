@@ -18,10 +18,16 @@ de cette installation.
 
 ## Dreamsign Revit Code Mode
 
-Depuis Codex ou PowerShell, avec le complément chargé et le projet autorisé déjà
-actif dans Revit, lancer `status` pour vérifier la cible. `run FILE.csx` exécute
-une lecture. Pour modifier le modèle, le script ouvre ses transactions Revit sur
-`Doc` et les termine avant de rendre la main.
+Le document actif doit être un fichier Revit existant (`.rvt`, `.rfa`, `.rte`
+ou `.rft`). Le panneau Dreamsign MCP autorise le document actif avec **Utiliser
+ce document**. La ligne de commande offre la même sélection avec
+`configure --document TITRE --path CHEMIN_ABSOLU`. Lorsque Revit crée un document
+sans chemin à partir d’un gabarit, enregistrer le document avant de le sélectionner.
+
+Depuis Codex ou PowerShell, lancer `status` pour vérifier la cible.
+`run FILE.csx` exécute une lecture. Pour modifier le document, le script ouvre ses
+transactions Revit sur `Doc` et les termine avant de rendre la main. Choisir des
+API adaptées au document, par exemple `Doc.FamilyManager` dans une famille.
 
 ```powershell
 Dreamsign.Revit.Mcp.exe run modifier.csx --preview

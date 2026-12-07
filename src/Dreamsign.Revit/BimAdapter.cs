@@ -176,7 +176,8 @@ namespace AstraBimAdapter
             {
                 throw new ArgumentException("Use the guarded save_project tool");
             }
-            var r = new JsonObject { ["success"] = true, ["name"] = d.ProjectInformation.Name, ["number"] = d.ProjectInformation.Number, ["path"] = d.PathName, ["units"] = "meters", ["active_view"] = DescribeElement(d.ActiveView) };
+            var project = d.IsFamilyDocument ? null : d.ProjectInformation;
+            var r = new JsonObject { ["success"] = true, ["name"] = project?.Name ?? d.Title, ["number"] = project?.Number, ["path"] = d.PathName, ["units"] = "meters", ["active_view"] = DescribeElement(d.ActiveView) };
             if (a["export_view"]?.GetValue<bool>() == true)
             {
                 string dir;

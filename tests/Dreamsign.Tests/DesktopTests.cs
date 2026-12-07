@@ -58,7 +58,7 @@ public sealed class DesktopTests
             {
                 bool selected = false, connected = false;
                 var window = new ControlPanelWindow(
-                    () => new("Projet exemple", @"C:\Projects\Exemple.rvt", selected ? "Projet exemple" : "Aucun projet sélectionné", true, selected,
+                    () => new("Famille exemple", @"C:\Families\Exemple.rfa", selected ? "Famille exemple" : "Aucun document sélectionné", true, selected,
                         "Aucun échange reçu", @"C:\Users\Utilisateur\AppData\Local\DreamsignRevitMCP", @"C:\Tools\Dreamsign.Revit.Mcp.exe"),
                     () => selected = true,
                     (client, profile) => { Assert.Equal(DesktopClient.Cursor, client); Assert.Equal("modeling", profile); connected = true; });
@@ -80,9 +80,10 @@ public sealed class DesktopTests
                     }
                     var button = (Button)window.FindName("UseProjectButton");
                     Assert.True(button.IsEnabled);
+                    Assert.Equal("Utiliser ce document", button.Content);
                     button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     Assert.True(selected);
-                    Assert.Contains("Ce projet est la cible", ((TextBlock)window.FindName("TargetText")).Text);
+                    Assert.Contains("Ce document est la cible", ((TextBlock)window.FindName("TargetText")).Text);
                     var choice = (ComboBox)window.FindName("ClientChoice");
                     choice.SelectedIndex = 2;
                     choice.IsDropDownOpen = true;

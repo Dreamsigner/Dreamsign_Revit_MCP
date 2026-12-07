@@ -38,7 +38,7 @@ public static class TargetResolver
             return ambiguous;
         }
         if (matches.Count == 0)
-            return ToolCatalog.Error(outdated ? "UPGRADE_REQUIRED" : "TARGET_UNAVAILABLE", outdated ? "Load a bridge that reports the document path" : "Open the configured project " + target.Document + " in Revit 2027");
+            return ToolCatalog.Error(outdated ? "UPGRADE_REQUIRED" : "TARGET_UNAVAILABLE", outdated ? "Load a bridge that reports the document path" : "Open the configured Revit document " + target.Document + " in Revit 2027");
         var found = (JsonObject)matches[0]!.DeepClone();
         found["success"] = true;
         return found;

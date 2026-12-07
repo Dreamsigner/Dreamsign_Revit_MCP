@@ -36,6 +36,39 @@ public sealed class CodeModeCommandTests : IDisposable
         return path;
     }
 
+    [Theory]
+    [InlineData(".rvt")]
+    [InlineData(".rfa")]
+    [InlineData(".rte")]
+    [InlineData(".rft")]
+    public async Task ConfigureAndRunUseTheExactNativeDocumentPath(string extension)
+    {
+        const string title = "Dreamsign_MCP_Document";
+        var path = Path.Combine(directory, title + extension);
+        File.WriteAllText(path, "");
+        var store = new StateStore(Path.Combine(directory, "data"));
+        var configure = CommandOptions.Parse(["configure", "--document", title, "--path", path, "--pid", "7"]);
+        Assert.Equal(0, await Commands.RunAsync(configure, store));
+
+        var activePath = path;
+        var transport = new FakeTransport((op, a, target) => Task.FromResult(op == "get_active_document"
+            ? new JsonObject { ["success"] = true, ["document"] = title, ["path"] = activePath, ["pid"] = 7 }
+            : new JsonObject { ["success"] = true }), [7]);
+        var runtime = new BridgeRuntime(store, transport, ToolCatalog.CodeModeOperations);
+        var script = Script("inspect.csx", "return Doc.Title;");
+
+        var (_, exitCode) = await CodeModeCommands.RunAsync(script, 8000, runtime, CancellationToken.None);
+        Assert.Equal(0, exitCode);
+        var call = Assert.Single(transport.Calls, c => c.Operation == "run_script");
+        Assert.Equal(new BridgeTarget(title, path, 7), call.Target);
+
+        activePath = Path.Combine(directory, "Other", title + extension);
+        var (wrongDocument, wrongDocumentExitCode) = await CodeModeCommands.RunAsync(script, 8000, runtime, CancellationToken.None);
+        Assert.Equal(1, wrongDocumentExitCode);
+        Assert.Equal("TARGET_UNAVAILABLE", wrongDocument["code"]!.GetValue<string>());
+        Assert.Single(transport.Calls, c => c.Operation == "run_script");
+    }
+
     [Fact]
     public async Task RunSendsScriptSourceInReadMode()
     {

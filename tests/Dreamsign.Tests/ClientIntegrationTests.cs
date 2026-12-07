@@ -71,12 +71,40 @@ public sealed class ClientIntegrationTests : IDisposable
         Assert.Equal("model = [broken", File.ReadAllText(path));
     }
 
-    [Fact]
-    public void UnsavedOrFamilyProjectCannotBeSelected()
+    [Theory]
+    [InlineData(".rvt")]
+    [InlineData(".RFA")]
+    [InlineData(".rte")]
+    [InlineData(".rft")]
+    public void ExistingNativeRevitDocumentCanBeSelected(string extension)
     {
+        Directory.CreateDirectory(directory);
+        var path = Path.Combine(directory, "Dreamsign_MCP_Document" + extension);
+        File.WriteAllText(path, "");
         var store = new StateStore(directory);
-        Assert.Throws<ArgumentException>(() => store.SelectProject("Example", "", 1, false));
-        Assert.Throws<ArgumentException>(() => store.SelectProject("Family", Path.Combine(directory, "Family.rfa"), 1, true));
-        Assert.False(File.Exists(store.StatePath));
+
+        var selected = store.SelectDocument("Dreamsign_MCP_Document", path, 7);
+
+        Assert.Equal(new BridgeTarget("Dreamsign_MCP_Document", path, 7), selected);
+        Assert.Equal(selected, store.Target);
+    }
+
+    [Fact]
+    public void UnsavedMissingAndNonNativeDocumentsCannotReplaceTheTarget()
+    {
+        Directory.CreateDirectory(directory);
+        var project = Path.Combine(directory, "Dreamsign_MCP_Project.rvt");
+        var imported = Path.Combine(directory, "Dreamsign_MCP_Reference.ifc");
+        File.WriteAllText(project, "");
+        File.WriteAllText(imported, "");
+        var store = new StateStore(directory);
+        var current = store.SelectDocument("Dreamsign_MCP_Project", project);
+
+        Assert.Throws<ArgumentException>(() => store.SelectDocument("New Family", ""));
+        Assert.Throws<ArgumentException>(() => store.SelectDocument("Missing Family", Path.Combine(directory, "missing.rfa")));
+        Assert.Throws<ArgumentException>(() => store.SelectDocument("Relative Family", "family.rfa"));
+        Assert.Throws<ArgumentException>(() => store.SelectDocument("IFC", imported));
+        Assert.Equal(current, store.Target);
+        Assert.Empty(Directory.EnumerateFiles(directory, "project-state.before-*.json"));
     }
 }

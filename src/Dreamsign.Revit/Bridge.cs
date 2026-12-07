@@ -183,7 +183,8 @@ namespace AstraRevitBridge
 
         static string Key(Document d)
         {
-            return d.PathName + "|" + d.Title + "|" + d.ProjectInformation.UniqueId;
+            // Revit gives each open document instance a session hash, including family documents.
+            return $"{d.PathName}|{d.Title}|{d.GetHashCode()}";
         }
         internal static void Forget(Document d)
         {
@@ -306,7 +307,8 @@ namespace AstraRevitBridge
             if (Str(req, "expected_document") == "" || d == null || d.Title != Str(req, "expected_document"))
                 throw new InvalidOperationException("WRONG_DOCUMENT: target document must be active; no action executed");
             string expectedPath = Str(req, "expected_document_path");
-            if (expectedPath != "" && !string.Equals(Path.GetFullPath(d.PathName), Path.GetFullPath(expectedPath), StringComparison.OrdinalIgnoreCase))
+            if (expectedPath != "" && (!Path.IsPathFullyQualified(d.PathName) ||
+                !string.Equals(Path.GetFullPath(d.PathName), Path.GetFullPath(expectedPath), StringComparison.OrdinalIgnoreCase)))
                 throw new InvalidOperationException("WRONG_DOCUMENT_PATH: no action executed");
             if (op == "ping_revit")
                 return new JsonObject { ["success"] = true, ["pid"] = Environment.ProcessId, ["revit_running"] = true, ["addin_loaded"] = true, ["available"] = true, ["document_open"] = d != null, ["revit_version"] = ui.Application.VersionNumber, ["build"] = ui.Application.VersionBuild, ["bridge_version"] = ToolCatalog.Version, ["ui_available"] = App.PanelRegistered, ["all_users_addins_location"] = ui.Application.AllUsersAddinsLocation, ["previous_error"] = App.Errors.Count > 0 };
@@ -344,7 +346,7 @@ namespace AstraRevitBridge
             }
             if (op == "save_project" || op == "run_workflow")
             {
-                if (d.IsReadOnly || d.IsFamilyDocument || d.IsModifiable)
+                if (d.IsReadOnly || (d.IsFamilyDocument && op != "save_project") || d.IsModifiable)
                     throw new InvalidOperationException("Document unavailable for write");
                 if (op == "save_project" || a["document_token"] != null)
                 {
@@ -352,7 +354,11 @@ namespace AstraRevitBridge
                         throw new InvalidOperationException("DOCUMENT_CHANGED");
                 }
                 if (op == "save_project")
+                {
+                    if (expectedPath == "")
+                        throw new ArgumentException("Saving requires the authorized document path");
                     return Save(d, Ok());
+                }
                 if (expectedPath == "")
                     throw new ArgumentException("Workflow requires expected document path");
                 if (Str(a, "workflow") != "remove_tags")
