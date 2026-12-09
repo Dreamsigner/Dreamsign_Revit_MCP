@@ -1,12 +1,12 @@
 # Installation commune et migration depuis 0.5
 
-Ce guide décrit l’installation commune et la migration depuis 0.5. La version 0.7.0 est une préversion dont le cycle d’installation complet reste à qualifier. La version 0.6.0 est stable. Les installateurs disponibles sont ceux des [Releases](https://github.com/Dreamsigner/Dreamsign_Revit_MCP/releases). Conserver l’ancien installateur et les sauvegardes pendant la migration. L’installation commune ne retire pas automatiquement les installations privées des autres comptes.
+Ce guide décrit l’installation commune et la migration depuis 0.5. La version 0.7.0 est publiée en stable. Son cycle d’installation complet reste à qualifier. Les installateurs disponibles sont ceux des [Releases](https://github.com/Dreamsigner/Dreamsign_Revit_MCP/releases). Conserver l’ancien installateur et les sauvegardes pendant la migration. L’installation commune ne retire pas automatiquement les installations privées des autres comptes.
 
 ## Droits et séparation des données
 
 | Emplacement | Usage | Droits requis |
 |---|---|---|
-| `%ProgramFiles%\DreamsignRevitMCP\0.7.0` | Serveur, complément et licences partagés de la préversion | Administrateur pour installer, réparer ou désinstaller |
+| `%ProgramFiles%\DreamsignRevitMCP\0.7.0` | Serveur, complément et licences partagés | Administrateur pour installer, réparer ou désinstaller |
 | `%ProgramFiles%\Autodesk\Revit\Addins\2027\AstraRevitBridge.addin` | Enregistrement commun du complément | Administrateur pour modifier |
 | `HKLM\Software\Dreamsigner\RevitMCP` — vue 64 bits | Chemin du serveur commun et version | Lecture en usage normal, écriture par l’installation |
 | `%LOCALAPPDATA%\DreamsignRevitMCP` | Cible, correspondances, rapports, sauvegardes et journaux de cet utilisateur | Utilisateur courant |

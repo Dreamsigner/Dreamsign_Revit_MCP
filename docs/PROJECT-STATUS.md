@@ -5,7 +5,7 @@ les sources, Git et les résultats des contrôles priment sur cette photographie
 
 ## Où en est le projet ?
 
-La préversion 0.7.0 comprend Code Mode pour les documents Revit enregistrés
+La version 0.7.0 comprend Code Mode pour les documents Revit enregistrés
 (`.rvt`, `.rfa`, `.rte`, `.rft`). La commande `run` reste en lecture seule
 par défaut. Le parcours `--preview` puis `--apply` permet de modifier le
 document autorisé. Le complément Revit 2027 compile et 149 tests hors Revit
@@ -25,10 +25,10 @@ précise quand le script peut intervenir et quand demander l’accord de l’uti
 - La [version 0.6.0](https://github.com/Dreamsigner/Dreamsign_Revit_MCP/releases/tag/v0.6.0)
   est publiée en version stable depuis le 18 octobre 2026. L’EXE, sa provenance et
   son SHA-256 sont disponibles ; un téléchargement public complet a été vérifié.
-- La [préversion 0.7.0](https://github.com/Dreamsigner/Dreamsign_Revit_MCP/releases/tag/v0.7.0)
-  fournit l’installateur Windows x64, les sommes SHA-256 et la provenance de
-  compilation. La qualification complète de cet installateur et les essais
-  natifs des nouveaux formats restent à réaliser.
+- La [version stable 0.7.0](https://github.com/Dreamsigner/Dreamsign_Revit_MCP/releases/tag/v0.7.0)
+  fournit le même installateur Windows x64 que la préversion, sa somme SHA-256
+  et sa provenance de compilation. La qualification complète de cet installateur
+  et les essais natifs des nouveaux formats restent à réaliser.
 - La [PR #4](https://github.com/Dreamsigner/Dreamsign_Revit_MCP/pull/4) est fusionnée
   dans `main` au commit `5af1e59`. Elle apporte formatage C#, documentation et
   contrôles automatiques ; les fichiers C# existants ont conservé les mêmes

@@ -13,12 +13,10 @@ les demandes. La connexion reste locale.
 ## Installation
 
 Les installateurs publiés sont disponibles dans les **[Releases](https://github.com/Dreamsigner/Dreamsign_Revit_MCP/releases)**.
-La documentation de cette branche décrit la préversion **0.7.0**. La version
-stable précédente est **0.6.0**. Consulter les notes de la version téléchargée
+La [version stable 0.7.0](https://github.com/Dreamsigner/Dreamsign_Revit_MCP/releases/tag/v0.7.0)
+est disponible pour Revit 2027. Consulter les notes de la version téléchargée
 pour connaître son périmètre et son empreinte SHA-256.
 Aucune compilation n’est demandée aux utilisateurs.
-
-Pour la préversion 0.7.0 :
 
 1. Lancer `Dreamsign_MCP_Setup_0.7.0.exe` avec l’autorisation administrateur.
 2. Ouvrir Revit 2027 dans la session habituelle, sans droits administrateur.
@@ -48,13 +46,13 @@ Les dimensions sont en mètres et les surfaces en m².
 
 ## Dreamsign Revit Code Mode
 
-Dans la préversion 0.7.0, Dreamsign Revit Code Mode permet à l’assistant
+Dans la 0.7.0, Dreamsign Revit Code Mode permet à l’assistant
 d’écrire un court script C#. Le complément l’exécute dans Revit sur le document
 autorisé et renvoie sa sortie. La commande `run` sans
 option fonctionne en **lecture seule**. Pour préparer et appliquer une écriture,
 voir le [guide de développement](docs/DEVELOPMENT.md#dreamsign-revit-code-mode).
 
-La préversion accepte les projets (`.rvt`), les familles (`.rfa`),
+Code Mode accepte les projets (`.rvt`), les familles (`.rfa`),
 les gabarits de projet (`.rte`) et les gabarits de famille (`.rft`) ouverts
 directement dans Revit avec leur chemin de fichier. Dans le panneau Dreamsign MCP,
 cliquer sur **Utiliser ce document** pour autoriser le document actif. Si Revit crée
