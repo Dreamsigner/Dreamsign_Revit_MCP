@@ -1,6 +1,6 @@
 # Historique des changements
 
-## 0.7.0 — 9 décembre 2026 — préversion
+## 0.7.0 — 9 décembre 2026
 
 ### Ajouts
 - Dreamsign Revit Code Mode, mode lecture : `run FICHIER.csx` exécute un script C# dans Revit contre le projet autorisé et renvoie une sortie JSON compacte sur une ligne, plafonnée à 8 000 caractères (`--max-output` de 256 à 100 000). Compilation Roslyn hors du thread Revit ; exécution dans un groupe de transactions toujours annulé ; toute modification du modèle échoue (`WRITE_IN_READ_MODE`) et est annulée ; avertissements Revit renvoyés dans la sortie, jamais affichés.
@@ -13,7 +13,7 @@
 - Le guide précise le recours aux scripts locaux et aux captures ciblées lors des commandes interactives de Revit.
 
 ### Qualification
-- Cette version est proposée en préversion. La qualification complète du cycle d’installation et les essais natifs des nouveaux formats restent à réaliser pour ce paquet. Le prototype local de commande interactive par `PostCommand` reste expérimental.
+- La 0.7.0 a d’abord été publiée en préversion puis promue en stable avec le même installateur. La qualification complète du cycle d’installation et les essais natifs des nouveaux formats restent à réaliser pour ce paquet. Le prototype local de commande interactive par `PostCommand` reste expérimental.
 
 ## 0.6.0 — 18 octobre 2026
 
