@@ -20,6 +20,20 @@ the request within the authorized scope of Code Mode. Consider Dynamo when the
 user explicitly requests it or the task requires a Dynamo graph or a
 Dynamo-specific capability.
 
+## Interactive Revit commands
+
+When a step requires the Revit interface, prepare a local automation script
+before opening the command. Verify the target document, view and command state
+before sending input. Calculate drawing positions from the current view and
+window geometry. Wait for an observable ready state with a bounded timeout, then
+verify the result through the API. Stop and inspect the model if the outcome is
+unknown.
+
+For an authorized task, a preplanned local script and isolated screenshots for
+verification or diagnosis need no separate approval. If the only remaining way
+to proceed requires steering Revit through successive screenshots, explain why
+and wait for the user's explicit approval before starting that workflow.
+
 ## Commands
 
 Commands print one line of JSON. Invalid command-line syntax is reported on standard
