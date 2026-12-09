@@ -1,20 +1,19 @@
 # Reprendre le développement
 
-État de référence vérifié le 19 octobre 2026. Cette fiche sert de point d’entrée ;
+État de référence vérifié le 9 décembre 2026. Cette fiche sert de point d’entrée ;
 les sources, Git et les résultats des contrôles priment sur cette photographie.
 
 ## Où en est le projet ?
 
-En développement sur `main`, Code Mode accepte les documents Revit enregistrés
+La préversion 0.7.0 comprend Code Mode pour les documents Revit enregistrés
 (`.rvt`, `.rfa`, `.rte`, `.rft`). La commande `run` reste en lecture seule
 par défaut. Le parcours `--preview` puis `--apply` permet de modifier le
-document autorisé. Le complément Revit 2027 compile et 148 tests hors Revit
+document autorisé. Le complément Revit 2027 compile et 149 tests hors Revit
 passent pour cette version. La sélection et l’exécution des nouveaux formats
 dans Revit restent à valider. Voir le [guide Code Mode](DEVELOPMENT.md#dreamsign-revit-code-mode).
 
 Le helper `CreateMassSurface` crée une [surface de volume chargeable](DEVELOPMENT.md#créer-une-surface-de-volume-chargeable)
-dans l’aperçu ou l’application de Code Mode. Le complément compile et les
-149 tests hors Revit passent. Un essai natif opt-in sur un projet dédié vérifie
+dans l’aperçu ou l’application de Code Mode. Un essai natif opt-in sur un projet dédié vérifie
 la création d’une face verticale et l’annulation de l’aperçu.
 
 L’essai du 9 décembre 2026 a confirmé l’ouverture de **Sous-face du toit** via
@@ -26,6 +25,8 @@ précise quand le script peut intervenir et quand demander l’accord de l’uti
 - La [version 0.6.0](https://github.com/Dreamsigner/Dreamsign_Revit_MCP/releases/tag/v0.6.0)
   est publiée en version stable depuis le 18 octobre 2026. L’EXE, sa provenance et
   son SHA-256 sont disponibles ; un téléchargement public complet a été vérifié.
+- La version 0.7.0 est préparée en préversion. La qualification complète de son
+  installateur et les essais natifs des nouveaux formats restent à réaliser.
 - La [PR #4](https://github.com/Dreamsigner/Dreamsign_Revit_MCP/pull/4) est fusionnée
   dans `main` au commit `5af1e59`. Elle apporte formatage C#, documentation et
   contrôles automatiques ; les fichiers C# existants ont conservé les mêmes
