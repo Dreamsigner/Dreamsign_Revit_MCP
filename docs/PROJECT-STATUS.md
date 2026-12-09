@@ -17,6 +17,12 @@ dans l’aperçu ou l’application de Code Mode. Le complément compile et les
 149 tests hors Revit passent. Un essai natif opt-in sur un projet dédié vérifie
 la création d’une face verticale et l’annulation de l’aperçu.
 
+L’essai du 9 décembre 2026 a confirmé l’ouverture de **Sous-face du toit** via
+`PostCommand` depuis un complément temporaire et la création d’une sous-face
+native par un script local. Le relais a été relancé après l’expiration de la
+première attente. La [procédure d’automatisation interactive](DEVELOPMENT.md#automatiser-une-commande-interactive)
+précise quand le script peut intervenir et quand demander l’accord de l’utilisateur.
+
 - La [version 0.6.0](https://github.com/Dreamsigner/Dreamsign_Revit_MCP/releases/tag/v0.6.0)
   est publiée en version stable depuis le 18 octobre 2026. L’EXE, sa provenance et
   son SHA-256 sont disponibles ; un téléchargement public complet a été vérifié.

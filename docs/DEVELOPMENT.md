@@ -51,6 +51,30 @@ annulation de groupe imbriqué rend le suivi des éléments incertain et fait é
 la simulation ou l’application. Après `TIMEOUT_OUTCOME_UNKNOWN` ou
 `ROLLBACK_FAILED`, lire l’état du modèle avant toute nouvelle écriture.
 
+### Automatiser une commande interactive
+
+Privilégier l’API Revit. Si une étape exige l’interface, préparer le script
+local avant d’ouvrir la commande. Contrôler le document et la vue, calculer les
+points de dessin à partir de la vue et de la fenêtre, puis attendre un état
+observable de l’outil avant d’envoyer des entrées. Borner cette attente et relire
+le résultat par l’API. En cas d’issue incertaine, inspecter le modèle avant toute
+nouvelle tentative.
+
+Pour une tâche autorisée, le script préparé à l’avance et les captures isolées
+de vérification ou de diagnostic sont couverts par cette autorisation. Si la
+seule voie restante consiste à piloter Revit à partir de captures successives,
+expliquer pourquoi et attendre l’accord explicite de l’utilisateur.
+
+Le 9 décembre 2026, un prototype local testé sous Revit 2027.2 a demandé
+l’ouverture de **Sous-face du toit** avec `PostCommand` depuis un complément
+temporaire. Revit a ouvert l’esquisse environ 51 secondes après l’appel. La
+première attente a expiré et le relais a été relancé séparément. Il a détecté
+les commandes **Terminer** et **Annuler**, puis tracé et validé le rectangle
+sans nouvelle capture. L’API a confirmé une sous-face native de 4 × 3 m, dont
+le contour était décalé d’environ 8 mm par rapport à la cible. Le relais était
+calibré pour la disposition du ruban et de la fenêtre de cet essai. Le Code Mode
+bloque `PostCommand` dans les scripts, et ce prototype reste un essai local.
+
 ### Créer une surface de volume chargeable
 
 Le script prépare une `CurveLoop` fermée et plane dans les coordonnées du
