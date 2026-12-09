@@ -13,13 +13,14 @@ les demandes. La connexion reste locale.
 ## Installation
 
 Les installateurs publiés sont disponibles dans les **[Releases](https://github.com/Dreamsigner/Dreamsign_Revit_MCP/releases)**.
-La documentation de cette branche décrit la version **0.6** ; consulter les notes
-de la release téléchargée pour connaître son périmètre et son empreinte SHA-256.
+La documentation de cette branche décrit la préversion **0.7.0**. La version
+stable précédente est **0.6.0**. Consulter les notes de la version téléchargée
+pour connaître son périmètre et son empreinte SHA-256.
 Aucune compilation n’est demandée aux utilisateurs.
 
-Pour 0.6 :
+Pour la préversion 0.7.0 :
 
-1. Lancer `Dreamsign_MCP_Setup_0.6.0.exe` avec l’autorisation administrateur.
+1. Lancer `Dreamsign_MCP_Setup_0.7.0.exe` avec l’autorisation administrateur.
 2. Ouvrir Revit 2027 dans la session habituelle, sans droits administrateur.
 3. Ouvrir un projet enregistré, puis **Compléments → Dreamsign MCP**.
 4. Cliquer sur **Utiliser ce projet**, choisir l’assistant et configurer la connexion.
@@ -47,14 +48,13 @@ Les dimensions sont en mètres et les surfaces en m².
 
 ## Dreamsign Revit Code Mode
 
-Dreamsign Revit Code Mode est une autre façon de travailler, en cours de
-développement (non publiée en 0.6.0) : au lieu d’appeler des outils MCP,
-l’assistant écrit un court script C#, le complément l’exécute dans Revit contre
-le document autorisé et renvoie la sortie du script. La commande `run` sans
+Dans la préversion 0.7.0, Dreamsign Revit Code Mode permet à l’assistant
+d’écrire un court script C#. Le complément l’exécute dans Revit sur le document
+autorisé et renvoie sa sortie. La commande `run` sans
 option fonctionne en **lecture seule**. Pour préparer et appliquer une écriture,
 voir le [guide de développement](docs/DEVELOPMENT.md#dreamsign-revit-code-mode).
 
-La version de développement accepte les projets (`.rvt`), les familles (`.rfa`),
+La préversion accepte les projets (`.rvt`), les familles (`.rfa`),
 les gabarits de projet (`.rte`) et les gabarits de famille (`.rft`) ouverts
 directement dans Revit avec leur chemin de fichier. Dans le panneau Dreamsign MCP,
 cliquer sur **Utiliser ce document** pour autoriser le document actif. Si Revit crée
@@ -63,7 +63,7 @@ un nouveau document à partir d’un gabarit, enregistrer d’abord ce document.
 Avec **Claude Code** ou **Codex**, installer le guide de l’assistant :
 
 ```powershell
-& "C:\Program Files\DreamsignRevitMCP\0.6.0\Dreamsign.Revit.Mcp.exe" install-skill
+& "C:\Program Files\DreamsignRevitMCP\0.7.0\Dreamsign.Revit.Mcp.exe" install-skill
 ```
 
 La commande écrit `dreamsign-revit-code-mode\SKILL.md` dans `%USERPROFILE%\.claude\skills`

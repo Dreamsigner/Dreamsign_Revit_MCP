@@ -5,8 +5,12 @@ de validation. Une fusion dans `main` ne publie pas de binaire.
 
 ## Construire et qualifier
 
-1. Choisir la version et mettre à jour `Directory.Build.props`, les noms de sortie
-   de l’installateur et le changelog dans la même PR.
+1. Choisir la version et mettre à jour `Directory.Build.props`, `ToolCatalog.Version`,
+   l’aide du serveur et le changelog dans la même PR. L’installateur tire sa version
+   et ses noms de sortie de `Directory.Build.props`. Le changement de répertoire
+   versionné exige de nouveaux identifiants pour les composants MSI du serveur,
+   du complément et des licences. Le manifeste Revit garde son emplacement et
+   son identifiant de composant.
 2. Restaurer les dépendances verrouillées, exécuter les tests hors Revit et compiler
    le complément contre l’installation locale Revit prise en charge.
 3. Publier le serveur autonome avec le complément, puis construire le bundle :

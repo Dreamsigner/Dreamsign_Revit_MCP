@@ -1,13 +1,19 @@
 # Historique des changements
 
-## Non publié
+## 0.7.0 — 9 décembre 2026 — préversion
 
 ### Ajouts
 - Dreamsign Revit Code Mode, mode lecture : `run FICHIER.csx` exécute un script C# dans Revit contre le projet autorisé et renvoie une sortie JSON compacte sur une ligne, plafonnée à 8 000 caractères (`--max-output` de 256 à 100 000). Compilation Roslyn hors du thread Revit ; exécution dans un groupe de transactions toujours annulé ; toute modification du modèle échoue (`WRITE_IN_READ_MODE`) et est annulée ; avertissements Revit renvoyés dans la sortie, jamais affichés.
+- Écriture préparée par `--preview`, puis application du même script avec `--apply` et un plan à usage unique, sous contrôle de l’identité et de la révision du document.
+- Prise en charge des documents enregistrés `.rvt`, `.rfa`, `.rte` et `.rft`, et helper `CreateMassSurface` pour créer une surface de volume chargeable depuis un contour plan.
 - Commandes `status` (cible, révision, jeton) et `api [MOT]` (signatures des aides de script).
 - Guide pour l’assistant : `skills/dreamsign-revit-code-mode/SKILL.md`, intégré au serveur.
 - Commande `install-skill [--client Claude|Codex|All] [--skills-dir DOSSIER]` : installe le guide pour Claude Code et Codex, avec le chemin absolu de l’exécutable dans les exemples de commandes ; sauvegarde `SKILL.md.bak` d’un guide différent, aucune écriture si le contenu est identique.
 - L’opération `run_script` n’est publiée dans aucun profil MCP.
+- Le guide précise le recours aux scripts locaux et aux captures ciblées lors des commandes interactives de Revit.
+
+### Qualification
+- Cette version est proposée en préversion. La qualification complète du cycle d’installation et les essais natifs des nouveaux formats restent à réaliser pour ce paquet. Le prototype local de commande interactive par `PostCommand` reste expérimental.
 
 ## 0.6.0 — 18 octobre 2026
 

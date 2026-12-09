@@ -1,5 +1,5 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
- <Package Name="Dreamsign Revit MCP" Manufacturer="Dreamsigner" Version="0.6.0" Language="1036"
+ <Package Name="Dreamsign Revit MCP" Manufacturer="Dreamsigner" Version="$(var.ProductVersion)" Language="1036"
   UpgradeCode="D9A49428-FEA6-4A2A-8E09-8D29CFE3DBE9" Scope="perMachine">
   <MajorUpgrade DowngradeErrorMessage="Une version plus récente de Dreamsign Revit MCP est déjà installée." Schedule="afterInstallInitialize"/>
   <MediaTemplate EmbedCab="yes"/>
@@ -22,19 +22,19 @@
   <Launch Condition="Installed OR MACHINE_PROGRAMS_SEARCH_ROOT" Message="Le dossier des programmes Windows n’a pas pu être déterminé. Installation interrompue pour préserver les compléments existants."/>
   <Launch Condition="Installed OR WIX_UPGRADE_DETECTED OR NOT EXISTING_SHARED_MANIFEST" Message="Un manifeste commun AstraRevitBridge.addin existe déjà. Faites vérifier son origine avant d’installer Dreamsign MCP ; aucun remplacement automatique n’est effectué."/>
   <StandardDirectory Id="ProgramFiles64Folder">
-   <Directory Id="DreamsignPrograms" Name="DreamsignRevitMCP"><Directory Id="INSTALLFOLDER" Name="0.6.0">
-    <Component Id="ServerPayload" Guid="AB856BE9-4E21-4EB5-BE46-10203AFCC933">
+   <Directory Id="DreamsignPrograms" Name="DreamsignRevitMCP"><Directory Id="INSTALLFOLDER" Name="$(var.ProductVersion)">
+    <Component Id="ServerPayload" Guid="ED67EA79-D734-4C86-9CC4-3D62AB480524">
      <File Id="ServerExecutable" Source="$(var.PayloadDirectory)\Dreamsign.Revit.Mcp.exe" KeyPath="yes"/>
      <File Source="$(var.PayloadDirectory)\README.md"/>
      <File Source="$(var.PayloadDirectory)\LICENSE"/>
      <File Source="$(var.PayloadDirectory)\THIRD-PARTY-NOTICES.md"/>
      <RegistryValue Root="HKLM" Key="Software\Dreamsigner\RevitMCP" Name="Server" Type="string" Value="[#ServerExecutable]"/>
-     <RegistryValue Root="HKLM" Key="Software\Dreamsigner\RevitMCP" Name="Version" Type="string" Value="0.6.0"/>
+     <RegistryValue Root="HKLM" Key="Software\Dreamsigner\RevitMCP" Name="Version" Type="string" Value="$(var.ProductVersion)"/>
      <RemoveFolder Id="RemoveVersion" On="uninstall"/>
      <RemoveFolder Id="RemoveProgramsRoot" Directory="DreamsignPrograms" On="uninstall"/>
     </Component>
     <Directory Id="AddinPayloadDirectory" Name="addin">
-     <Component Id="AddinPayload" Guid="C81FF8EE-642E-4474-B768-E1298B530E32">
+     <Component Id="AddinPayload" Guid="F687F784-8A60-4748-867C-BE08DF88C924">
       <File Id="RevitAssembly" Source="$(var.PayloadDirectory)\addin\Dreamsign.Revit.dll" KeyPath="yes"/>
       <File Source="$(var.PayloadDirectory)\addin\Dreamsign.Contracts.dll"/>
       <File Source="$(var.PayloadDirectory)\addin\Dreamsign.Desktop.dll"/>
@@ -48,7 +48,7 @@
      </Component>
     </Directory>
     <Directory Id="LicenseDirectory" Name="licenses">
-     <Component Id="LicensePayload" Guid="94C92A5B-6AAC-409E-AB63-C1E3C65738D7">
+     <Component Id="LicensePayload" Guid="D37D48F2-1C7A-45A9-89BF-9BEC75744E5C">
       <File Source="$(var.PayloadDirectory)\licenses\DOTNET-LICENSE.txt" KeyPath="yes"/>
       <File Source="$(var.PayloadDirectory)\licenses\DOTNET-ThirdPartyNotices.txt"/>
       <File Source="$(var.PayloadDirectory)\licenses\MCP-Apache-2.0.txt"/>

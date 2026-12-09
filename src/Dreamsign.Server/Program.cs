@@ -60,7 +60,7 @@ public static class Program
     }
 
     public const string Help = """
-        Dreamsign Revit MCP 0.6.0 — C# / .NET 10 / Revit 2027
+        Dreamsign Revit MCP 0.7.0 — C# / .NET 10 / Revit 2027
         serve       [--profile inspection|workflow|modeling|diagnostic|full] [--data-dir DIR]
         configure   --document TITLE --path ABSOLUTE_REVIT_PATH [--pid PID] [--data-dir DIR]
         connect     --client Codex|ClaudeDesktop|Cursor [--profile PROFILE] [--data-dir DIR]
