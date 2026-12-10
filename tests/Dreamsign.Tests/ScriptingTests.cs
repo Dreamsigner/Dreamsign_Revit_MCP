@@ -181,6 +181,20 @@ public sealed class ScriptingTests
         Assert.NotNull(allowed);
     }
 
+    [Theory]
+    [InlineData("System.Threading.Thread.Sleep(10);", "System.Threading.Thread.Sleep")]
+    [InlineData("System.Windows.MessageBox.Show(\"x\");", "System.Windows.MessageBox")]
+    [InlineData("System.Diagnostics.Process.Start(\"notepad\");", "System.Diagnostics.Process")]
+    public void BlockingAndInteractiveApisAreDenied(string source, string symbol)
+    {
+        var compiler = new ScriptCompiler([typeof(ScriptOutput).Assembly.Location, typeof(System.Windows.MessageBox).Assembly.Location], [], ScriptPolicy.DeniedSymbols);
+
+        var error = Assert.Throws<ScriptCompileException>(() => compiler.Compile(source, typeof(TestGlobals), Budget));
+
+        Assert.Contains(error.Diagnostics, d => d.Contains("DS0001") && d.Contains(symbol));
+        Assert.NotNull(compiler.Compile("System.Threading.Thread.CurrentThread.ToString();", typeof(TestGlobals), Budget));
+    }
+
     [Fact]
     public void AwaitCanBeRejected()
     {

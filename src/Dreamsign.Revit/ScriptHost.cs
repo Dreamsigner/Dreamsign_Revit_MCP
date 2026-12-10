@@ -27,28 +27,6 @@ namespace AstraRevitBridge
         internal const int PipeDeadlineAfterCompileMs = (ToolCatalog.ScriptWaitSeconds + ToolCatalog.ScriptPipeMarginSeconds) * 1000;
         internal const int WaitMs = ToolCatalog.ScriptWaitSeconds * 1000;
         static readonly TimeSpan CompileBudget = TimeSpan.FromSeconds(ToolCatalog.ScriptCompileBudgetSeconds), ExecutionBudget = TimeSpan.FromSeconds(ToolCatalog.ScriptExecutionSeconds);
-        /// <summary>APIs that would show UI, save, close, open or start processes. A guardrail against accidents, not a security sandbox.</summary>
-        static readonly string[] DeniedSymbols =
-        {
-            "Autodesk.Revit.UI.TaskDialog",
-            "Autodesk.Revit.DB.Document.Save",
-            "Autodesk.Revit.DB.Document.SaveAs",
-            "Autodesk.Revit.DB.Document.Close",
-            "Autodesk.Revit.DB.Document.SynchronizeWithCentral",
-            "Autodesk.Revit.DB.Document.ReloadLatest",
-            "Autodesk.Revit.UI.UIDocument.SaveAndClose",
-            "Autodesk.Revit.UI.UIDocument.PromptForFamilyInstancePlacement",
-            "Autodesk.Revit.UI.UIDocument.PostRequestForElementTypePlacement",
-            "Autodesk.Revit.UI.Selection.Selection.PickBox",
-            "Autodesk.Revit.UI.Selection.Selection.PickObject",
-            "Autodesk.Revit.UI.Selection.Selection.PickObjects",
-            "Autodesk.Revit.UI.Selection.Selection.PickPoint",
-            "Autodesk.Revit.UI.Selection.Selection.PickElementsByRectangle",
-            "Autodesk.Revit.UI.UIApplication.OpenAndActivateDocument",
-            "Autodesk.Revit.UI.UIApplication.PostCommand",
-            "Autodesk.Revit.ApplicationServices.Application.OpenDocumentFile",
-            "System.Diagnostics.Process"
-        };
         const int MaxWarnings = 20, MaxForeignDocuments = 20;
         static readonly object CompilerGate = new object();
         static ScriptCompiler compiler;
@@ -61,7 +39,7 @@ namespace AstraRevitBridge
                     return compiler ?? (compiler = new ScriptCompiler(
                         new[] { typeof(Document).Assembly.Location, typeof(UIDocument).Assembly.Location, typeof(ScriptOutput).Assembly.Location, typeof(RevitScriptGlobals).Assembly.Location },
                         new[] { "Autodesk.Revit.DB", "Autodesk.Revit.UI", "Dreamsign.Scripting" },
-                        DeniedSymbols, rejectAwait: true));
+                        ScriptPolicy.DeniedSymbols, rejectAwait: true));
             }
         }
 
