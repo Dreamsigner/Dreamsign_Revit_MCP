@@ -17,3 +17,5 @@ Le guide de l’assistant est dans [skills/dreamsign-revit-code-mode](../skills/
 Les rapports de validation, notes de conception et documents des versions
 antérieures à 0.8.0 restent disponibles dans l’historique Git et sous le tag
 `archive/mcp-server-0.7.0`.
+
+Conception en cours : [Code Mode multidocument](design/multi-document.md).
