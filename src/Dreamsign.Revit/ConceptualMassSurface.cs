@@ -12,19 +12,7 @@ internal static class ConceptualMassSurface
 {
     public static FamilyInstance Create(Document project, string name, Stream template, CurveLoop outline, Action<Document> registerTemporaryDocument)
     {
-        if (project == null || project.IsFamilyDocument || project.IsReadOnly || project.IsModifiable)
-            throw new ArgumentException("An editable project without an open transaction is required.", nameof(project));
-        if (string.IsNullOrWhiteSpace(name) || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || name != Path.GetFileName(name))
-            throw new ArgumentException("A valid family name is required.", nameof(name));
-        if (template == null || !template.CanRead)
-            throw new ArgumentException("A readable conceptual mass template is required.", nameof(template));
-        if (outline == null || outline.IsOpen() || !outline.HasPlane())
-            throw new ArgumentException("The outline must be a closed planar loop.", nameof(outline));
-        if (registerTemporaryDocument == null)
-            throw new ArgumentNullException(nameof(registerTemporaryDocument));
-        if (new FilteredElementCollector(project).OfClass(typeof(Family)).Cast<Family>().Any(f => string.Equals(f.Name, name, StringComparison.OrdinalIgnoreCase)))
-            throw new InvalidOperationException("A family with this name already exists.");
-
+        ValidateArguments(project, name, template, outline, registerTemporaryDocument);
         var curves = outline.ToList();
         if (curves.Count == 0 || curves.Any(c => !c.IsBound || c.Length <= project.Application.ShortCurveTolerance))
             throw new ArgumentException("The outline contains an invalid or short curve.", nameof(outline));
@@ -48,62 +36,89 @@ internal static class ConceptualMassSurface
             if (!familyDoc.IsFamilyDocument || familyDoc.OwnerFamily == null || !familyDoc.OwnerFamily.IsConceptualMassFamily)
                 throw new ArgumentException("The template must be a conceptual mass family template.", nameof(template));
 
-            using (var transaction = new Transaction(familyDoc, "Create mass surface"))
-            {
-                if (transaction.Start() != TransactionStatus.Started)
-                    throw new InvalidOperationException("Could not start the family surface transaction.");
-                SketchPlane sketch = SketchPlane.Create(familyDoc, localLoop.GetPlane());
-                var references = new ReferenceArray();
-                foreach (Curve curve in localLoop)
-                {
-                    ScriptDeadline.Check();
-                    ModelCurve modelCurve = familyDoc.FamilyCreate.NewModelCurve(curve, sketch);
-                    references.Append(modelCurve.GeometryCurve.Reference);
-                }
-                if (familyDoc.FamilyCreate.NewFormByCap(true, references) == null)
-                    throw new InvalidOperationException("Revit did not create the surface.");
-                if (transaction.Commit() != TransactionStatus.Committed)
-                    throw new InvalidOperationException("The family surface transaction did not commit.");
-            }
+            AddSurface(familyDoc, localLoop);
             familyDoc.SaveAs(familyPath, new SaveAsOptions { OverwriteExistingFile = false });
             if (!familyDoc.Close(false))
                 throw new InvalidOperationException("The temporary family document did not close.");
             familyDoc = null;
-
-            using (var transaction = new Transaction(project, "Place mass surface"))
-            {
-                ScriptDeadline.Check();
-                if (transaction.Start() != TransactionStatus.Started)
-                    throw new InvalidOperationException("Could not start the placement transaction.");
-                if (!project.LoadFamily(familyPath, out Family family) || family == null || !family.IsConceptualMassFamily ||
-                    family.IsInPlace || !string.Equals(family.Name, name, StringComparison.Ordinal))
-                    throw new InvalidOperationException("The conceptual mass family could not be loaded.");
-                FamilySymbol symbol = family.GetFamilySymbolIds().Select(id => project.GetElement(id)).OfType<FamilySymbol>().FirstOrDefault();
-                if (symbol == null)
-                    throw new InvalidOperationException("The mass family has no type to place.");
-                if (!symbol.IsActive)
-                    symbol.Activate();
-                FamilyInstance instance = project.Create.NewFamilyInstance(origin, symbol, StructuralType.NonStructural);
-                if (instance == null)
-                    throw new InvalidOperationException("The mass instance could not be placed.");
-                project.Regenerate();
-                VerifyOutline(instance, outline, curves);
-                if (transaction.Commit() != TransactionStatus.Committed)
-                    throw new InvalidOperationException("The placement transaction did not commit.");
-                return instance;
-            }
+            return Place(project, familyPath, name, origin, outline, curves);
         }
         finally
         {
             if (familyDoc != null && familyDoc.IsValidObject && !familyDoc.Close(false))
                 throw new InvalidOperationException("The temporary family document did not close.");
-            if (Directory.Exists(directory))
-            {
-                foreach (string file in Directory.GetFiles(directory))
-                    File.Delete(file);
-                Directory.Delete(directory);
-            }
+            DeleteDirectory(directory);
         }
+    }
+
+    private static void ValidateArguments(Document project, string name, Stream template, CurveLoop outline, Action<Document> registerTemporaryDocument)
+    {
+        if (project == null || project.IsFamilyDocument || project.IsReadOnly || project.IsModifiable)
+            throw new ArgumentException("An editable project without an open transaction is required.", nameof(project));
+        if (string.IsNullOrWhiteSpace(name) || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || name != Path.GetFileName(name))
+            throw new ArgumentException("A valid family name is required.", nameof(name));
+        if (template == null || !template.CanRead)
+            throw new ArgumentException("A readable conceptual mass template is required.", nameof(template));
+        if (outline == null || outline.IsOpen() || !outline.HasPlane())
+            throw new ArgumentException("The outline must be a closed planar loop.", nameof(outline));
+        if (registerTemporaryDocument == null)
+            throw new ArgumentNullException(nameof(registerTemporaryDocument));
+        if (new FilteredElementCollector(project).OfClass(typeof(Family)).Cast<Family>().Any(f => string.Equals(f.Name, name, StringComparison.OrdinalIgnoreCase)))
+            throw new InvalidOperationException("A family with this name already exists.");
+    }
+
+    /// <summary>Draws the outline in the family and caps it with a single surface.</summary>
+    private static void AddSurface(Document familyDoc, CurveLoop localLoop)
+    {
+        using var transaction = new Transaction(familyDoc, "Create mass surface");
+        if (transaction.Start() != TransactionStatus.Started)
+            throw new InvalidOperationException("Could not start the family surface transaction.");
+        SketchPlane sketch = SketchPlane.Create(familyDoc, localLoop.GetPlane());
+        var references = new ReferenceArray();
+        foreach (Curve curve in localLoop)
+        {
+            ScriptDeadline.Check();
+            ModelCurve modelCurve = familyDoc.FamilyCreate.NewModelCurve(curve, sketch);
+            references.Append(modelCurve.GeometryCurve.Reference);
+        }
+        if (familyDoc.FamilyCreate.NewFormByCap(true, references) == null)
+            throw new InvalidOperationException("Revit did not create the surface.");
+        if (transaction.Commit() != TransactionStatus.Committed)
+            throw new InvalidOperationException("The family surface transaction did not commit.");
+    }
+
+    /// <summary>Loads the saved family into the project, places it at <paramref name="origin"/> and verifies its face.</summary>
+    private static FamilyInstance Place(Document project, string familyPath, string name, XYZ origin, CurveLoop outline, IReadOnlyList<Curve> curves)
+    {
+        using var transaction = new Transaction(project, "Place mass surface");
+        ScriptDeadline.Check();
+        if (transaction.Start() != TransactionStatus.Started)
+            throw new InvalidOperationException("Could not start the placement transaction.");
+        if (!project.LoadFamily(familyPath, out Family family) || family == null || !family.IsConceptualMassFamily ||
+            family.IsInPlace || !string.Equals(family.Name, name, StringComparison.Ordinal))
+            throw new InvalidOperationException("The conceptual mass family could not be loaded.");
+        FamilySymbol symbol = family.GetFamilySymbolIds().Select(id => project.GetElement(id)).OfType<FamilySymbol>().FirstOrDefault();
+        if (symbol == null)
+            throw new InvalidOperationException("The mass family has no type to place.");
+        if (!symbol.IsActive)
+            symbol.Activate();
+        FamilyInstance instance = project.Create.NewFamilyInstance(origin, symbol, StructuralType.NonStructural);
+        if (instance == null)
+            throw new InvalidOperationException("The mass instance could not be placed.");
+        project.Regenerate();
+        VerifyOutline(instance, outline, curves);
+        if (transaction.Commit() != TransactionStatus.Committed)
+            throw new InvalidOperationException("The placement transaction did not commit.");
+        return instance;
+    }
+
+    private static void DeleteDirectory(string directory)
+    {
+        if (!Directory.Exists(directory))
+            return;
+        foreach (string file in Directory.GetFiles(directory))
+            File.Delete(file);
+        Directory.Delete(directory);
     }
 
     private const double GeometryTolerance = 1e-5; // Revit internal length units (feet).

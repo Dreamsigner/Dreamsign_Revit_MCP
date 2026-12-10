@@ -72,58 +72,9 @@ namespace AstraRevitBridge
                         using (var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct))
                         {
                             deadline.CancelAfter(45000);
-                            var bytes = new List<byte>();
-                            var b = new byte[1];
-                            while (await pipe.ReadAsync(b.AsMemory(), deadline.Token) > 0 && b[0] != 10)
-                            {
-                                bytes.Add(b[0]);
-                                if (bytes.Count > 262144)
-                                    throw new InvalidDataException("Request exceeds 256 KiB");
-                            }
-                            JsonObject response;
-                            string op = "invalid", id = "";
+                            var bytes = await ReadRequest(pipe, deadline.Token);
                             var start = DateTime.UtcNow;
-                            try
-                            {
-                                var req = JsonNode.Parse(Encoding.UTF8.GetString(bytes.ToArray())).AsObject();
-                                op = req["operation"]?.GetValue<string>() ?? "";
-                                id = req["request_id"]?.GetValue<string>() ?? "";
-                                if (!Operations.Contains(op))
-                                    throw new ArgumentException("Unknown operation");
-                                var arguments = req["arguments"] as JsonObject ?? new JsonObject();
-                                SchemaValidator.Validate(arguments, ToolCatalog.Get(op).Schema);
-                                var job = new Job { Request = req };
-                                var isScript = op == "run_script";
-                                // Scripts compile here, off the Revit thread; a compile error never raises the event.
-                                if (isScript)
-                                    deadline.CancelAfter(ScriptHost.PipeDeadlineBeforeCompileMs);
-                                var rejected = isScript ? ScriptHost.Prepare(arguments, job) : null;
-                                // Re-armed after compiling so the full Revit wait and the response always fit.
-                                if (isScript && rejected == null)
-                                    deadline.CancelAfter(ScriptHost.PipeDeadlineAfterCompileMs);
-                                if (rejected != null)
-                                    response = rejected;
-                                else
-                                {
-                                    job.Expires = DateTime.UtcNow.AddSeconds(25);
-                                    handler.Pending = job;
-                                    var raised = evt.Raise();
-                                    if (raised != ExternalEventRequest.Accepted && raised != ExternalEventRequest.Pending)
-                                    {
-                                        Interlocked.CompareExchange(ref handler.Pending, null, job);
-                                        throw new InvalidOperationException("Revit rejected ExternalEvent: " + raised);
-                                    }
-                                    var winner = await Task.WhenAny(job.Done.Task, Task.Delay(isScript ? ScriptHost.WaitMs : 30000, ct));
-                                    if (winner != job.Done.Task)
-                                    {
-                                        Interlocked.CompareExchange(ref handler.Pending, null, job);
-                                        response = Error("TIMEOUT_OUTCOME_UNKNOWN", "Revit busy or operation still running. Read state before retrying a write.");
-                                    }
-                                    else
-                                        response = await job.Done.Task;
-                                }
-                            }
-                            catch (Exception ex) { response = Error("INVALID_REQUEST", ex.Message); }
+                            var (op, id, response) = await Respond(bytes, deadline, ct);
                             response["request_id"] = id;
                             if (response["success"]?.GetValue<bool>() == true)
                                 LastContactUtc = DateTime.UtcNow;
@@ -134,8 +85,69 @@ namespace AstraRevitBridge
                     }
                 }
                 catch (OperationCanceledException) { }
-                catch (Exception ex) { Error("TRANSPORT", ex.Message); await Task.Delay(200); }
+                catch (Exception ex) { Log("transport", "", DateTime.UtcNow, Error("TRANSPORT", ex.Message)); await Task.Delay(200); }
             }
+        }
+        /// <summary>Reads one request line, without its terminator, up to the request size limit.</summary>
+        static async Task<byte[]> ReadRequest(Stream pipe, CancellationToken token)
+        {
+            var bytes = new List<byte>();
+            var b = new byte[1];
+            while (await pipe.ReadAsync(b.AsMemory(), token) > 0 && b[0] != 10)
+            {
+                bytes.Add(b[0]);
+                if (bytes.Count > ToolCatalog.RequestBytes)
+                    throw new InvalidDataException("Request exceeds 256 KiB");
+            }
+            return bytes.ToArray();
+        }
+        /// <summary>Validates a request, compiles a script off the Revit thread, then runs the operation on the Revit thread.</summary>
+        static async Task<(string Operation, string Id, JsonObject Response)> Respond(byte[] bytes, CancellationTokenSource deadline, CancellationToken ct)
+        {
+            string op = "invalid", id = "";
+            try
+            {
+                var req = JsonNode.Parse(Encoding.UTF8.GetString(bytes)).AsObject();
+                op = req["operation"]?.GetValue<string>() ?? "";
+                id = req["request_id"]?.GetValue<string>() ?? "";
+                if (!Operations.Contains(op))
+                    throw new ArgumentException("Unknown operation");
+                var arguments = req["arguments"] as JsonObject ?? new JsonObject();
+                SchemaValidator.Validate(arguments, ToolCatalog.Get(op).Schema);
+                var job = new Job { Request = req };
+                var isScript = op == "run_script";
+                if (isScript)
+                {
+                    // Scripts compile here, off the Revit thread; a compile error never raises the event.
+                    deadline.CancelAfter(ScriptHost.PipeDeadlineBeforeCompileMs);
+                    var rejected = ScriptHost.Prepare(arguments, job);
+                    if (rejected != null)
+                        return (op, id, rejected);
+                    // Re-armed after compiling so the full Revit wait and the response always fit.
+                    deadline.CancelAfter(ScriptHost.PipeDeadlineAfterCompileMs);
+                }
+                return (op, id, await RunOnRevitThread(job, isScript ? ScriptHost.WaitMs : 30000, ct));
+            }
+            catch (Exception ex) { return (op, id, Error("INVALID_REQUEST", ex.Message)); }
+        }
+        /// <summary>Raises the ExternalEvent for <paramref name="job"/> and waits for its result at most <paramref name="waitMs"/>.</summary>
+        static async Task<JsonObject> RunOnRevitThread(Job job, int waitMs, CancellationToken ct)
+        {
+            job.Expires = DateTime.UtcNow.AddSeconds(25);
+            handler.Pending = job;
+            var raised = evt.Raise();
+            if (raised != ExternalEventRequest.Accepted && raised != ExternalEventRequest.Pending)
+            {
+                Interlocked.CompareExchange(ref handler.Pending, null, job);
+                throw new InvalidOperationException("Revit rejected ExternalEvent: " + raised);
+            }
+            var winner = await Task.WhenAny(job.Done.Task, Task.Delay(waitMs, ct));
+            if (winner != job.Done.Task)
+            {
+                Interlocked.CompareExchange(ref handler.Pending, null, job);
+                return Error("TIMEOUT_OUTCOME_UNKNOWN", "Revit busy or operation still running. Read state before retrying a write.");
+            }
+            return await job.Done.Task;
         }
         static void Log(string op, string id, DateTime start, JsonObject r)
         {

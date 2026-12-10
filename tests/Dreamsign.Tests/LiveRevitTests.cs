@@ -66,71 +66,66 @@ public sealed class LiveRevitTests
         var store = new StateStore(data);
         Assert.StartsWith(ToolCatalog.TestProjectPrefix, store.Target.Document);
         Assert.StartsWith(ToolCatalog.TestProjectPrefix, Path.GetFileNameWithoutExtension(store.Target.Path));
-        var transport = new NamedPipeTransport(CodeModeCommands.ClientTimeout);
-        var runtime = new BridgeRuntime(store, transport);
+        var runtime = new BridgeRuntime(store, new NamedPipeTransport(CodeModeCommands.ClientTimeout));
         var name = ToolCatalog.TestProjectPrefix + Guid.NewGuid().ToString("N");
-        var writer = $$"""
-            using var tx = new Transaction(Doc, "Dreamsign Code Mode test");
-            if (tx.Start() != TransactionStatus.Started)
-                throw new InvalidOperationException("Could not start transaction");
+        var writer = InTransaction($$"""
             var level = Level.Create(Doc, M(321.123));
             level.Name = "{{name}}";
-            if (tx.Commit() != TransactionStatus.Committed)
-                throw new InvalidOperationException("Could not commit transaction");
-            """;
-        var reader = $$"""return Elements<Level>().SingleOrDefault(level => level.Name == "{{name}}")?.UniqueId;""";
-
-        Task<JsonObject> Run(string source, string mode, string? plan = null)
-        {
-            var arguments = new JsonObject { ["source"] = source, ["mode"] = mode };
-            if (plan is not null)
-                arguments["plan_id"] = plan;
-            return runtime.HandleAsync("run_script", arguments);
-        }
-
-        async Task<string?> FindLevel()
-        {
-            var found = await Run(reader, "read");
-            Assert.True(found["success"]?.GetValue<bool>(), found.ToJsonString());
-            return found["return"]?.GetValue<string>();
-        }
+            """);
 
         var original = await CodeModeCommands.StatusAsync(runtime, CancellationToken.None);
         Assert.True(original["success"]?.GetValue<bool>(), original.ToJsonString());
-        Assert.Null(await FindLevel());
+        Assert.Null(await FindLevel(runtime, name));
         try
         {
-            var preview = await Run(writer, "preview");
+            var preview = await RunScript(runtime, writer, "preview");
             Assert.True(preview["success"]?.GetValue<bool>(), preview.ToJsonString());
             Assert.False(preview["changes_applied"]!.GetValue<bool>());
             Assert.True(preview["changes"]!["created"]!.GetValue<int>() > 0);
-            Assert.Null(await FindLevel());
+            Assert.Null(await FindLevel(runtime, name));
             Assert.Equal(original["revision"]!.GetValue<long>(), preview["revision"]!.GetValue<long>());
 
             var plan = preview["plan_id"]!.GetValue<string>();
-            var applied = await Run(writer, "apply", plan);
+            var applied = await RunScript(runtime, writer, "apply", plan);
             Assert.True(applied["success"]?.GetValue<bool>(), applied.ToJsonString());
             Assert.True(applied["changes_applied"]!.GetValue<bool>());
-            Assert.NotNull(await FindLevel());
-            Assert.Equal("PLAN_NOT_FOUND", (await Run(writer, "apply", plan))["code"]?.GetValue<string>());
+            Assert.NotNull(await FindLevel(runtime, name));
+            Assert.Equal("PLAN_NOT_FOUND", (await RunScript(runtime, writer, "apply", plan))["code"]?.GetValue<string>());
         }
         finally
         {
             // Only the exact level created by this test may be removed. Never save automatically.
-            if (await FindLevel() is not null)
+            if (await FindLevel(runtime, name) is not null)
             {
-                var remover = $$"""
-                    using var tx = new Transaction(Doc, "Dreamsign Code Mode test cleanup");
-                    if (tx.Start() != TransactionStatus.Started)
-                        throw new InvalidOperationException("Could not start transaction");
-                    Doc.Delete(Elements<Level>().Single(level => level.Name == "{{name}}").Id);
-                    if (tx.Commit() != TransactionStatus.Committed)
-                        throw new InvalidOperationException("Could not commit transaction");
-                    """;
-                var cleanup = await Run(remover, "preview");
-                var deleted = cleanup["success"]?.GetValue<bool>() == true ? await Run(remover, "apply", cleanup["plan_id"]!.GetValue<string>()) : cleanup;
+                var remover = InTransaction($$"""Doc.Delete(Elements<Level>().Single(level => level.Name == "{{name}}").Id);""");
+                var cleanup = await RunScript(runtime, remover, "preview");
+                var deleted = cleanup["success"]?.GetValue<bool>() == true ? await RunScript(runtime, remover, "apply", cleanup["plan_id"]!.GetValue<string>()) : cleanup;
                 Assert.True(deleted["success"]?.GetValue<bool>(), "Temporary level cleanup failed: " + deleted.ToJsonString());
             }
         }
+    }
+
+    private static string InTransaction(string body) => $$"""
+        using var tx = new Transaction(Doc, "Dreamsign Code Mode test");
+        if (tx.Start() != TransactionStatus.Started)
+            throw new InvalidOperationException("Could not start transaction");
+        {{body}}
+        if (tx.Commit() != TransactionStatus.Committed)
+            throw new InvalidOperationException("Could not commit transaction");
+        """;
+
+    private static Task<JsonObject> RunScript(BridgeRuntime runtime, string source, string mode, string? plan = null)
+    {
+        var arguments = new JsonObject { ["source"] = source, ["mode"] = mode };
+        if (plan is not null)
+            arguments["plan_id"] = plan;
+        return runtime.HandleAsync("run_script", arguments);
+    }
+
+    private static async Task<string?> FindLevel(BridgeRuntime runtime, string name)
+    {
+        var found = await RunScript(runtime, $$"""return Elements<Level>().SingleOrDefault(level => level.Name == "{{name}}")?.UniqueId;""", "read");
+        Assert.True(found["success"]?.GetValue<bool>(), found.ToJsonString());
+        return found["return"]?.GetValue<string>();
     }
 }

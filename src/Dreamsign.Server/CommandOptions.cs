@@ -11,12 +11,22 @@ public sealed record CommandOptions(string Command, string DataDirectory, IReadO
         if (!new[] { "configure", "doctor", "install", "uninstall", "migrate-user", "run", "status", "api", "install-skill" }.Contains(command))
             throw new ArgumentException("Unknown command: " + command);
         var values = new Dictionary<string, string>(StringComparer.Ordinal);
-        var replace = false;
         var first = 1;
         if (command is "run" or "api" && first < args.Length && !args[first].StartsWith("--", StringComparison.Ordinal))
             values[command == "run" ? "file" : "word"] = args[first++];
         if (command == "run" && !values.ContainsKey("file"))
             throw new ArgumentException("run requires a script file: run FILE.csx");
+        var replace = ReadOptions(args, first, values);
+        CheckOptions(command, values, replace);
+        var dir = values.GetValueOrDefault("data-dir") ?? Environment.GetEnvironmentVariable("DREAMSIGN_MCP_DATA_DIR")
+            ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DreamsignRevitMCP");
+        return new(command, Path.GetFullPath(dir), values, replace);
+    }
+
+    /// <summary>Reads --name value pairs and the --preview and --replace-existing flags; returns whether --replace-existing was given.</summary>
+    private static bool ReadOptions(string[] args, int first, Dictionary<string, string> values)
+    {
+        var replace = false;
         for (var i = first; i < args.Length; i++)
         {
             if (args[i] == "--replace-existing")
@@ -38,6 +48,11 @@ public sealed record CommandOptions(string Command, string DataDirectory, IReadO
             if (!values.TryAdd(key, args[++i]))
                 throw new ArgumentException("Duplicate option: " + key);
         }
+        return replace;
+    }
+
+    private static void CheckOptions(string command, Dictionary<string, string> values, bool replace)
+    {
         var allowed = command switch
         {
             "configure" => new[] { "data-dir", "document", "path", "pid" },
@@ -55,8 +70,5 @@ public sealed record CommandOptions(string Command, string DataDirectory, IReadO
             throw new ArgumentException("--apply requires a plan ID");
         if (values.TryGetValue("max-output", out var maxOutput))
             _ = CodeModeCommands.ParseMaxOutput(maxOutput);
-        var dir = values.GetValueOrDefault("data-dir") ?? Environment.GetEnvironmentVariable("DREAMSIGN_MCP_DATA_DIR")
-            ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DreamsignRevitMCP");
-        return new(command, Path.GetFullPath(dir), values, replace);
     }
 }
