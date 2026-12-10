@@ -66,6 +66,44 @@ public sealed class RuntimeTests : IDisposable
         Assert.Single(fake.Calls, c => c.Operation == "run_script");
     }
 
+    [Theory]
+    [InlineData("0.6.0")]
+    [InlineData("0.5.0")]
+    [InlineData("")]
+    [InlineData("unknown")]
+    [InlineData(null)]
+    public async Task OlderOrUnknownBridgeCannotRunScripts(string? version)
+    {
+        var fake = new FakeTransport((op, a, t) => Task.FromResult(new JsonObject { ["success"] = true, ["document"] = Target.Document, ["path"] = Target.Path, ["bridge_version"] = version }), [7]);
+        var result = await new BridgeRuntime(Store(), fake).HandleAsync("run_script", Script("read"));
+        Assert.Equal("UPGRADE_REQUIRED", result["code"]!.GetValue<string>());
+        Assert.Equal($"run_script requires the Dreamsign Revit add-in {ToolCatalog.MinimumBridgeVersion} or later; the loaded add-in reports {(string.IsNullOrEmpty(version) ? "no version" : version)}. Update the installation, then restart Revit.", result["message"]!.GetValue<string>());
+        Assert.All(fake.Calls, c => Assert.Equal("get_active_document", c.Operation));
+    }
+
+    [Theory]
+    [InlineData("0.7.0")]
+    [InlineData("0.8.0")]
+    [InlineData("0.10.1")]
+    [InlineData("1.0.0")]
+    public async Task CurrentOrNewerBridgeRunsScripts(string version)
+    {
+        var fake = new FakeTransport((op, a, t) => Task.FromResult(op == "get_active_document"
+            ? new JsonObject { ["success"] = true, ["document"] = Target.Document, ["path"] = Target.Path, ["bridge_version"] = version }
+            : new JsonObject { ["success"] = true }), [7]);
+        var result = await new BridgeRuntime(Store(), fake).HandleAsync("run_script", Script("read"));
+        Assert.True(result["success"]!.GetValue<bool>());
+        Assert.Single(fake.Calls, c => c.Operation == "run_script");
+    }
+
+    [Fact]
+    public async Task StatusReportsAnOlderBridgeWithoutRejectingIt()
+    {
+        var fake = new FakeTransport((op, a, t) => Task.FromResult(new JsonObject { ["success"] = true, ["document"] = Target.Document, ["path"] = Target.Path, ["bridge_version"] = "0.6.0" }), [7]);
+        var result = await new BridgeRuntime(Store(), fake).HandleAsync("get_active_document", new());
+        Assert.Equal("0.6.0", result["bridge_version"]!.GetValue<string>());
+    }
+
     private static JsonObject Script(string mode) => new() { ["source"] = "return 1;", ["mode"] = mode };
 
     private static FakeTransport Successful(Func<string, JsonObject, JsonObject> result) => new((op, a, t) => Task.FromResult(op == "get_active_document"

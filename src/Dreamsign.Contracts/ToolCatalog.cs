@@ -7,6 +7,8 @@ public sealed record ToolDefinition(string Name, JsonObject Schema);
 public static class ToolCatalog
 {
     public const string Version = "0.7.0";
+    /// <summary>Oldest add-in whose run_script protocol this command line supports.</summary>
+    public const string MinimumBridgeVersion = "0.7.0";
     public const string TestProjectPrefix = "Dreamsign_MCP_";
     public const string PipePrefix = "AstraRevitBridge-2027-";
     public const int RequestBytes = 262144, ResponseBytes = 1048576;

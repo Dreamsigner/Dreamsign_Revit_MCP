@@ -52,7 +52,7 @@ public sealed class CodeModeCommandTests : IDisposable
 
         var activePath = path;
         var transport = new FakeTransport((op, a, target) => Task.FromResult(op == "get_active_document"
-            ? new JsonObject { ["success"] = true, ["document"] = title, ["path"] = activePath, ["pid"] = 7 }
+            ? new JsonObject { ["success"] = true, ["document"] = title, ["path"] = activePath, ["pid"] = 7, ["bridge_version"] = ToolCatalog.Version }
             : new JsonObject { ["success"] = true }), [7]);
         var runtime = new BridgeRuntime(store, transport);
         var script = Script("inspect.csx", "return Doc.Title;");
