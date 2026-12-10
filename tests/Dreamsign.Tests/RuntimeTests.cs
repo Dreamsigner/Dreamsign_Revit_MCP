@@ -67,6 +67,8 @@ public sealed class RuntimeTests : IDisposable
     }
 
     [Theory]
+    [InlineData("0.8.0")]
+    [InlineData("0.7.0")]
     [InlineData("0.6.0")]
     [InlineData("0.5.0")]
     [InlineData("")]
@@ -82,8 +84,7 @@ public sealed class RuntimeTests : IDisposable
     }
 
     [Theory]
-    [InlineData("0.7.0")]
-    [InlineData("0.8.0")]
+    [InlineData("0.9.0")]
     [InlineData("0.10.1")]
     [InlineData("1.0.0")]
     public async Task CurrentOrNewerBridgeRunsScripts(string version)
