@@ -38,14 +38,34 @@ public sealed class StateStoreTests : IDisposable
     }
 
     [Fact]
-    public void ASecondProcessLeaseIsRefusedUntilRelease()
+    public void ASecondLeaseWaitsBrieflyThenReportsTheOperationInProgress()
     {
         var store = new StateStore(directory);
+        var watch = System.Diagnostics.Stopwatch.StartNew();
         using (store.AcquireLease())
-            Assert.Throws<IOException>(() => store.AcquireLease());
+        {
+            var error = Assert.Throws<InvalidOperationException>(() => store.AcquireLease(TimeSpan.FromMilliseconds(300)));
+            Assert.Equal(StateStore.OperationInProgressMessage, error.Message);
+        }
+        Assert.True(watch.Elapsed >= TimeSpan.FromMilliseconds(300));
         using var next = store.AcquireLease();
         Assert.True(next.CanWrite);
     }
+
+    [Fact]
+    public async Task ALeaseReleasedDuringTheWaitIsAcquired()
+    {
+        var store = new StateStore(directory);
+        var first = store.AcquireLease();
+        var release = Task.Delay(200).ContinueWith(_ => first.Dispose());
+        using var next = store.AcquireLease(TimeSpan.FromSeconds(10));
+        await release;
+        Assert.True(next.CanWrite);
+    }
+
+    [Fact]
+    public void TheDefaultLeaseWaitIsAFewSeconds()
+        => Assert.InRange(StateStore.LeaseWait, TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(10));
 
     [Theory]
     [InlineData(".rvt")]

@@ -9,12 +9,36 @@ public sealed class StateStore(string directory)
 {
     public string DirectoryPath { get; } = Path.GetFullPath(directory);
     public string StatePath => Path.Combine(DirectoryPath, "project-state.json");
-    public FileStream AcquireLease()
+    /// <summary>How long a command waits for another operation on the same state directory before giving up.</summary>
+    public static TimeSpan LeaseWait { get; } = TimeSpan.FromSeconds(5);
+    public const string OperationInProgressMessage = "Another Code Mode operation is in progress for this state directory; retry when it has finished.";
+    private const int LeaseRetryMilliseconds = 100;
+
+    public FileStream AcquireLease() => AcquireLease(LeaseWait);
+
+    /// <summary>Excludes other processes using the same local state; waits at most <paramref name="wait"/> for a running operation to finish.</summary>
+    public FileStream AcquireLease(TimeSpan wait)
     {
         Directory.CreateDirectory(DirectoryPath);
-        // Fail before dispatch if another process is operating on the same local state.
-        return new FileStream(Path.Combine(DirectoryPath, ".operation.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        var path = Path.Combine(DirectoryPath, ".operation.lock");
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        while (true)
+        {
+            try
+            {
+                return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+            }
+            catch (IOException e) when (IsSharingViolation(e))
+            {
+                if (watch.Elapsed >= wait)
+                    throw new InvalidOperationException(OperationInProgressMessage, e);
+                Thread.Sleep(LeaseRetryMilliseconds);
+            }
+        }
     }
+
+    // ERROR_SHARING_VIOLATION and ERROR_LOCK_VIOLATION.
+    private static bool IsSharingViolation(IOException e) => (e.HResult & 0xFFFF) is 32 or 33;
     public JsonObject Read()
     {
         if (!File.Exists(StatePath))
