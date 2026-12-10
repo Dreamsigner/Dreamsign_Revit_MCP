@@ -52,7 +52,7 @@ public static class UserMigration
             ["migrated"] = true,
             ["backup"] = backup,
             ["restart_required"] = true,
-            ["next_step"] = "Au prochain lancement de Revit, ouvrez Dreamsign MCP et configurez votre assistant. Aucun projet ni réglage client n’a été modifié."
+            ["next_step"] = "Au prochain lancement de Revit, ouvrez Dreamsign MCP et sélectionnez votre document. Aucun projet ni réglage client n’a été modifié."
         };
     }
 }

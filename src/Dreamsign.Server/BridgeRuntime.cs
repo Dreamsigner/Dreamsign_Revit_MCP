@@ -5,11 +5,6 @@ namespace Dreamsign.Server;
 
 public sealed class BridgeRuntime(StateStore store, IBridgeTransport transport, IReadOnlyCollection<string> operations)
 {
-    public BridgeRuntime(StateStore store, IBridgeTransport transport, string profile)
-        : this(store, transport, ToolCatalog.ForProfile(profile).Select(t => t.Name).ToArray())
-    {
-    }
-
     private readonly HashSet<string> allowed = operations.ToHashSet(StringComparer.Ordinal);
 
     /// <summary>The configured target; throws <see cref="InvalidOperationException"/> when none is configured.</summary>
@@ -21,7 +16,7 @@ public sealed class BridgeRuntime(StateStore store, IBridgeTransport transport, 
     public async Task<JsonObject> HandleAsync(string operation, JsonObject arguments, CancellationToken cancellationToken = default)
     {
         if (!allowed.Contains(operation))
-            throw new ArgumentException("Tool unavailable in the active profile: " + operation);
+            throw new ArgumentException("Operation unavailable: " + operation);
         SchemaValidator.Validate(arguments, ToolCatalog.Get(operation).Schema);
         await gate.WaitAsync(cancellationToken);
         try

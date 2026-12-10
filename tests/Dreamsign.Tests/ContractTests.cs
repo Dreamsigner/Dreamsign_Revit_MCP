@@ -6,26 +6,6 @@ namespace Dreamsign.Tests;
 
 public class ContractTests
 {
-    [Fact]
-    public void DefaultCatalogRemainsAtLeastFortyPercentBelowOriginalFullCatalog()
-    {
-        var json = new JsonArray(ToolCatalog.ForProfile("workflow").Select(t => (JsonNode)t.ToJson()).ToArray()).ToJsonString();
-        Assert.True(System.Text.Encoding.UTF8.GetByteCount(json) < 31232 * .6);
-        Assert.Equal(23, ToolCatalog.Commands.Count);
-    }
-    [Theory]
-    [InlineData("inspection", 12)]
-    [InlineData("workflow", 18)]
-    [InlineData("modeling", 20)]
-    [InlineData("diagnostic", 13)]
-    [InlineData("full", 24)]
-    public void ProfilesPreservePublishedCapabilities(string profile, int count)
-        => Assert.Equal(count, ToolCatalog.ForProfile(profile).Count);
-
-    [Fact]
-    public void InspectionHasNoModelMutations()
-        => Assert.All(ToolCatalog.ForProfile("inspection"), t => Assert.True(t.ReadOnly));
-
     [Theory]
     [InlineData("apply_plan", "{\"plan_id\":\"p\"}")]
     [InlineData("run_workflow", "{\"workflow\":\"remove_tags\",\"category\":\"DoorTags\"}")]
@@ -45,10 +25,8 @@ public class ContractTests
     }
 
     [Fact]
-    public void RunScriptIsNeverExposedThroughMcpProfiles()
+    public void RunScriptIsAvailableToCodeMode()
     {
-        foreach (var p in new[] { "inspection", "workflow", "modeling", "diagnostic", "full" })
-            Assert.DoesNotContain(ToolCatalog.ForProfile(p), t => t.Name == "run_script");
         Assert.Contains("run_script", ToolCatalog.Commands);
         Assert.Contains("run_script", ToolCatalog.CodeModeOperations);
     }
@@ -64,9 +42,8 @@ public class ContractTests
     }
 
     [Fact]
-    public void UnknownProfilesAndToolsFailClosed()
+    public void UnknownToolsFailClosed()
     {
-        Assert.Throws<ArgumentException>(() => ToolCatalog.ForProfile("unknown"));
         Assert.Throws<ArgumentException>(() => ToolCatalog.Get("execute_arbitrary_code"));
     }
 }

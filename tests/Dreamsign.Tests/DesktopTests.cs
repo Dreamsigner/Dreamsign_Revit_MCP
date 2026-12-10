@@ -2,7 +2,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
-using Dreamsign.Contracts;
 using Dreamsign.Desktop;
 using Xunit;
 
@@ -10,10 +9,8 @@ namespace Dreamsign.Tests;
 
 public sealed class DesktopTests
 {
-    [Theory]
-    [InlineData(false, true)]
-    [InlineData(true, false)]
-    public void ConnectionIsDisabledUntilAProjectAndServerAreReady(bool targetSelected, bool serverInstalled)
+    [Fact]
+    public void SkillInstallationIsDisabledWithoutAnInstalledServer()
     {
         Exception? failure = null;
         var thread = new Thread(() =>
@@ -21,11 +18,11 @@ public sealed class DesktopTests
             try
             {
                 var window = new ControlPanelWindow(
-                    () => new("Projet exemple", @"C:\Projects\Exemple.rvt", "Projet exemple", true, targetSelected,
+                    () => new("Projet exemple", @"C:\Projects\Exemple.rvt", "Projet exemple", true, true,
                         "Aucun échange reçu", @"C:\Users\Utilisateur\AppData\Local\DreamsignRevitMCP",
-                        serverInstalled ? @"C:\Tools\Dreamsign.Revit.Mcp.exe" : null),
+                        null),
                     () => throw new InvalidOperationException("Selection must remain explicit"),
-                    (_, _) => throw new InvalidOperationException("Connection must remain disabled"));
+                    () => throw new InvalidOperationException("Skill installation must remain disabled"));
                 window.Left = -10000;
                 window.Top = -10000;
                 window.WindowStartupLocation = WindowStartupLocation.Manual;
@@ -35,7 +32,7 @@ public sealed class DesktopTests
                 {
                     window.Show();
                     window.UpdateLayout();
-                    Assert.False(FindButton(window, "Configurer la connexion").IsEnabled);
+                    Assert.False(FindButton(window, SkillButton).IsEnabled);
                 }
                 finally { window.Close(); window.Dispatcher.InvokeShutdown(); }
             }
@@ -49,19 +46,19 @@ public sealed class DesktopTests
     }
 
     [Fact]
-    public void PanelSelectsOnlyOnClickAndConfiguresChosenClient()
+    public void PanelSelectsOnlyOnClickAndInstallsTheSkill()
     {
         Exception? failure = null;
         var thread = new Thread(() =>
         {
             try
             {
-                bool selected = false, connected = false;
+                bool selected = false, installed = false;
                 var window = new ControlPanelWindow(
                     () => new("Famille exemple", @"C:\Families\Exemple.rfa", selected ? "Famille exemple" : "Aucun document sélectionné", true, selected,
                         "Aucun échange reçu", @"C:\Users\Utilisateur\AppData\Local\DreamsignRevitMCP", @"C:\Tools\Dreamsign.Revit.Mcp.exe"),
                     () => selected = true,
-                    (client, profile) => { Assert.Equal(DesktopClient.Cursor, client); Assert.Equal("modeling", profile); connected = true; });
+                    () => installed = true);
                 window.Left = -10000;
                 window.Top = -10000;
                 window.WindowStartupLocation = WindowStartupLocation.Manual;
@@ -72,7 +69,7 @@ public sealed class DesktopTests
                     window.Show();
                     window.UpdateLayout();
                     Assert.False(selected);
-                    Assert.False(connected);
+                    Assert.False(installed);
                     var preview = Environment.GetEnvironmentVariable("DREAMSIGN_UI_PREVIEW");
                     if (preview is not null)
                     {
@@ -84,20 +81,11 @@ public sealed class DesktopTests
                     button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     Assert.True(selected);
                     Assert.Contains("Ce document est la cible", ((TextBlock)window.FindName("TargetText")).Text);
-                    var choice = (ComboBox)window.FindName("ClientChoice");
-                    choice.SelectedIndex = 2;
-                    choice.IsDropDownOpen = true;
-                    window.UpdateLayout();
-                    var popup = (System.Windows.Controls.Primitives.Popup)choice.Template.FindName("PART_Popup", choice);
-                    Assert.True(popup.IsOpen);
-                    Assert.True(popup.Child.RenderSize.Width >= choice.ActualWidth);
-                    if (preview is not null)
-                        Capture(window, Path.ChangeExtension(preview, ".dropdown.png"), (FrameworkElement)popup.Child);
-                    choice.IsDropDownOpen = false;
-                    var connect = FindButton(window, "Configurer la connexion");
-                    Assert.True(connect.IsEnabled);
-                    connect.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                    Assert.True(connected);
+                    var install = FindButton(window, SkillButton);
+                    Assert.True(install.IsEnabled);
+                    install.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Assert.True(installed);
+                    Assert.Contains("Guide installé", ((TextBlock)window.FindName("FeedbackText")).Text);
                     if (preview is not null)
                     {
                         Capture(window, Path.ChangeExtension(preview, ".ready.png"));
@@ -106,9 +94,6 @@ public sealed class DesktopTests
                         window.UpdateLayout();
                         Assert.True(FindButton(window, "Terminer").IsVisible);
                         Capture(window, Path.ChangeExtension(preview, ".compact.png"));
-                        ((Expander)window.FindName("AdvancedSettings")).IsExpanded = true;
-                        window.UpdateLayout();
-                        Assert.True(FindButton(window, "Copier la configuration pour un autre client").IsVisible);
                     }
                 }
                 finally { window.Close(); window.Dispatcher.InvokeShutdown(); }
@@ -120,6 +105,7 @@ public sealed class DesktopTests
         Assert.True(thread.Join(TimeSpan.FromSeconds(20)), "WPF test timed out");
         Assert.Null(failure);
     }
+    private const string SkillButton = "Installer le guide de l’assistant";
     private static Button FindButton(DependencyObject root, string label)
     {
         for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)

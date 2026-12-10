@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Dreamsign.Contracts;
 using Dreamsign.Server;
 using Xunit;
 
@@ -145,4 +146,11 @@ public sealed class SkillInstallationTests : IDisposable
     [Fact]
     public void HelpDocumentsInstallSkill()
         => Assert.Contains("install-skill", Program.Help, StringComparison.Ordinal);
+
+    [Theory]
+    [InlineData]
+    [InlineData("help")]
+    [InlineData("status", "--help")]
+    public void HelpIsTheDefaultCommand(params string[] args)
+        => Assert.Equal("help", CommandOptions.Parse(args).Command);
 }

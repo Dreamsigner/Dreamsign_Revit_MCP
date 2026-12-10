@@ -37,7 +37,7 @@ public sealed class RuntimeTests : IDisposable
     public async Task AmbiguityAndWrongPathsNeverExecuteWrites()
     {
         var fake = new FakeTransport((op, a, t) => Task.FromResult(new JsonObject { ["success"] = true, ["document"] = Target.Document, ["path"] = Target.Path, ["bridge_version"] = "0.4.0" }), [7, 8]);
-        var runtime = new BridgeRuntime(Store(), fake, "full");
+        var runtime = new BridgeRuntime(Store(), fake, AllOperations);
         var result = await runtime.HandleAsync("save_project", new()
         {
             ["document_token"] = "t"
@@ -52,7 +52,7 @@ public sealed class RuntimeTests : IDisposable
     public async Task HiddenAndInvalidToolsAreRejectedBeforeDiscovery()
     {
         var fake = new FakeTransport((op, a, t) => throw new Exception("Must not reach transport"), [7]);
-        var runtime = new BridgeRuntime(Store(), fake, "inspection");
+        var runtime = new BridgeRuntime(Store(), fake, ToolCatalog.CodeModeOperations);
         await Assert.ThrowsAsync<ArgumentException>(() => runtime.HandleAsync("save_project", new() { ["document_token"] = "t" }));
         await Assert.ThrowsAsync<ArgumentException>(() => runtime.HandleAsync("query_elements", new() { ["filter"] = new JsonObject { ["limit"] = 10000 } }));
         Assert.Empty(fake.Calls);
@@ -63,7 +63,7 @@ public sealed class RuntimeTests : IDisposable
     {
         var fake = Successful((op, a) => new JsonObject { ["success"] = true, ["status"] = "preview", ["plan_id"] = "p", ["actions"] = new JsonArray(new JsonObject { ["large"] = "data" }), ["before"] = new JsonArray(), ["request_id"] = "../../outside" });
         var store = Store();
-        var runtime = new BridgeRuntime(store, fake, "full");
+        var runtime = new BridgeRuntime(store, fake, AllOperations);
         var result = await runtime.HandleAsync("set_window_sills", new()
         {
             ["document_token"] = "t",
@@ -83,7 +83,7 @@ public sealed class RuntimeTests : IDisposable
     public async Task TimeoutIsReturnedWithoutRetry()
     {
         var fake = Successful((op, a) => ToolCatalog.Error("TIMEOUT_OUTCOME_UNKNOWN", "Inspect before retry"));
-        var result = await new BridgeRuntime(Store(), fake, "full").HandleAsync("save_project", new()
+        var result = await new BridgeRuntime(Store(), fake, AllOperations).HandleAsync("save_project", new()
         {
             ["document_token"] = "t"
         });
@@ -97,7 +97,7 @@ public sealed class RuntimeTests : IDisposable
     public async Task SaveFailureReportsWhetherChangesWereApplied(int created, bool expected)
     {
         var fake = Successful((op, a) => new JsonObject { ["success"] = false, ["code"] = "SAVE_FAILED", ["created"] = created });
-        var result = await new BridgeRuntime(Store(), fake, "full").HandleAsync("apply_plan", new()
+        var result = await new BridgeRuntime(Store(), fake, AllOperations).HandleAsync("apply_plan", new()
         {
             ["document_token"] = "t",
             ["plan_id"] = "p"
@@ -109,7 +109,7 @@ public sealed class RuntimeTests : IDisposable
     public async Task OlderBridgeCannotReceiveFeatureCalls()
     {
         var fake = new FakeTransport((op, a, t) => Task.FromResult(new JsonObject { ["success"] = true, ["document"] = Target.Document, ["path"] = Target.Path, ["bridge_version"] = "0.2.0" }), [7]);
-        var result = await new BridgeRuntime(Store(), fake, "full").HandleAsync("capture_snapshot", new()
+        var result = await new BridgeRuntime(Store(), fake, AllOperations).HandleAsync("capture_snapshot", new()
         {
             ["filter"] = new JsonObject()
         });
@@ -117,6 +117,7 @@ public sealed class RuntimeTests : IDisposable
         Assert.All(fake.Calls, c => Assert.Equal("get_active_document", c.Operation));
     }
 
+    private static readonly string[] AllOperations = ToolCatalog.All.Select(t => t.Name).ToArray();
     private static FakeTransport Successful(Func<string, JsonObject, JsonObject> result) => new((op, a, t) => Task.FromResult(op == "get_active_document"
         ? new JsonObject { ["success"] = true, ["document"] = Target.Document, ["path"] = Target.Path, ["bridge_version"] = "0.4.0" }
         : result(op, a)), [7]);

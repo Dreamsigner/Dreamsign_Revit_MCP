@@ -7,21 +7,17 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Dreamsign.Contracts/Dreamsign.Contracts.csproj" />
-    <PackageReference Include="ModelContextProtocol" Version="2.2.0" />
-    <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.13" />
   </ItemGroup>
   <ItemGroup>
     <None Include="../../LICENSE;../../THIRD-PARTY-NOTICES.md;../../README.md" Link="%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" />
     <None Include="../../licenses/*" Link="licenses/%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" />
-    <!-- Single source of truth for the assistant skill installed by install-skill. -->
-    <EmbeddedResource Include="../../skills/dreamsign-revit-code-mode/SKILL.md" Link="skills/dreamsign-revit-code-mode/SKILL.md" LogicalName="Dreamsign.Server.dreamsign-revit-code-mode.SKILL.md" />
   </ItemGroup>
   <Target Name="StageRevitAddin" AfterTargets="Publish" Condition="'$(IncludeRevitAddin)' == 'true'">
     <PropertyGroup><RevitAddinDirectory Condition="'$(RevitAddinDirectory)' == ''">$(MSBuildProjectDirectory)/../Dreamsign.Revit/bin/$(Configuration)/net10.0-windows</RevitAddinDirectory></PropertyGroup>
     <Error Condition="!Exists('$(RevitAddinDirectory)/Dreamsign.Revit.dll')" Text="Build Dreamsign.Revit in this configuration before publishing the distribution." />
     <Error Condition="!Exists('$(RevitAddinDirectory)/Dreamsign.Scripting.dll')" Text="Dreamsign.Scripting.dll is missing from the add-in output; rebuild Dreamsign.Revit." />
     <ItemGroup>
-      <RevitAddinPayload Include="$(RevitAddinDirectory)/Dreamsign.Revit.dll;$(RevitAddinDirectory)/Dreamsign.Contracts.dll;$(RevitAddinDirectory)/Dreamsign.Desktop.dll;$(RevitAddinDirectory)/Tomlyn.dll" />
+      <RevitAddinPayload Include="$(RevitAddinDirectory)/Dreamsign.Revit.dll;$(RevitAddinDirectory)/Dreamsign.Contracts.dll;$(RevitAddinDirectory)/Dreamsign.Desktop.dll" />
       <!-- Code Mode: the script compiler and Roslyn, which has no further runtime dependency on net10.0. -->
       <RevitAddinPayload Include="$(RevitAddinDirectory)/Dreamsign.Scripting.dll;$(RevitAddinDirectory)/Microsoft.CodeAnalysis*.dll" />
     </ItemGroup>

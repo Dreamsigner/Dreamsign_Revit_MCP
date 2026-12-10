@@ -2,6 +2,7 @@
   <ItemGroup>
     <EmbeddedResource Include="tool-catalog.json" />
     <EmbeddedResource Include="code-mode-api.txt" />
+    <!-- Single source of truth for the assistant skill installed by install-skill and the control panel. -->
+    <EmbeddedResource Include="../../skills/dreamsign-revit-code-mode/SKILL.md" Link="skills/dreamsign-revit-code-mode/SKILL.md" LogicalName="Dreamsign.Contracts.dreamsign-revit-code-mode.SKILL.md" />
   </ItemGroup>
-  <ItemGroup><PackageReference Include="Tomlyn" Version="0.19.0" /></ItemGroup>
 </Project>

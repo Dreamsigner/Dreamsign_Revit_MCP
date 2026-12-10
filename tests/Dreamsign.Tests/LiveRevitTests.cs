@@ -2,8 +2,6 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Dreamsign.Contracts;
 using Dreamsign.Server;
-using ModelContextProtocol.Client;
-using ModelContextProtocol.Protocol;
 using Xunit;
 
 namespace Dreamsign.Tests;
@@ -120,7 +118,7 @@ public sealed class LiveRevitTests
         {
             if (await FindLevel() is { } uid)
             {
-                var cleanup = new BridgeRuntime(store, transport, "full");
+                var cleanup = new BridgeRuntime(store, transport, ToolCatalog.All.Select(t => t.Name).ToArray());
                 var deleted = await cleanup.HandleAsync("delete_elements", new JsonObject
                 {
                     ["document_token"] = original["document_token"]!.GetValue<string>(),
@@ -132,38 +130,6 @@ public sealed class LiveRevitTests
     }
 
     [LiveRevitFact]
-    public async Task PublishedMcpServerReadsTheActualTestDocument()
-    {
-        var data = Environment.GetEnvironmentVariable("DREAMSIGN_REVIT_TEST_DATA_DIR")
-            ?? throw new InvalidOperationException("Configure the test data directory");
-        var target = new StateStore(data).Target;
-        Assert.StartsWith("Dreamsign_MCP_", target.Document);
-        var executable = Environment.GetEnvironmentVariable("DREAMSIGN_TEST_SERVER_EXE")
-            ?? throw new InvalidOperationException("Set DREAMSIGN_TEST_SERVER_EXE to the published server executable");
-        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(45));
-        var transport = new StdioClientTransport(new()
-        {
-            Name = "Dreamsign native integration",
-            Command = Path.GetFileName(executable),
-            WorkingDirectory = Path.GetDirectoryName(executable),
-            Arguments = ["serve", "--profile", "inspection", "--data-dir", data],
-            InheritEnvironmentVariables = false,
-            EnvironmentVariables = StdioClientTransportOptions.GetDefaultEnvironmentVariables()
-        });
-        await using var client = await McpClient.CreateAsync(transport, cancellationToken: deadline.Token);
-        var response = await client.CallToolAsync("get_active_document", cancellationToken: deadline.Token);
-        Assert.NotEqual(true, response.IsError);
-        var document = JsonNode.Parse(Assert.IsType<TextContentBlock>(Assert.Single(response.Content)).Text)!;
-        Assert.Equal(target.Document, document["document"]!.ToString());
-        Assert.Equal(Path.GetFullPath(target.Path), Path.GetFullPath(document["path"]!.ToString()), ignoreCase: true);
-        Assert.Equal(ToolCatalog.Version, document["bridge_version"]!.ToString());
-        Assert.True(document["ui_available"]!.GetValue<bool>());
-        var levels = await client.CallToolAsync("get_levels", cancellationToken: deadline.Token);
-        Assert.NotEqual(true, levels.IsError);
-        Assert.True(JsonNode.Parse(Assert.IsType<TextContentBlock>(Assert.Single(levels.Content)).Text)!["count"]!.GetValue<int>() > 0);
-    }
-
-    [LiveRevitFact]
     public async Task NativePreviewSnapshotInvalidationAndSingleUsePlan()
     {
         var data = Environment.GetEnvironmentVariable("DREAMSIGN_REVIT_TEST_DATA_DIR")
@@ -171,7 +137,7 @@ public sealed class LiveRevitTests
         var store = new StateStore(data);
         Assert.StartsWith("Dreamsign_MCP_", store.Target.Document);
         Assert.StartsWith("Dreamsign_MCP_", Path.GetFileNameWithoutExtension(store.Target.Path));
-        var runtime = new BridgeRuntime(store, new NamedPipeTransport(), "full");
+        var runtime = new BridgeRuntime(store, new NamedPipeTransport(), ToolCatalog.All.Select(t => t.Name).ToArray());
         async Task<JsonObject> Call(string op, JsonObject args)
         {
             if (ToolCatalog.Get(op).Schema["properties"]?["response_mode"] is not null)
