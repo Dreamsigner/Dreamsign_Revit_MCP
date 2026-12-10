@@ -29,6 +29,14 @@ public class ContractTests
     }
 
     [Fact]
+    public void PatternTimeoutIsAnInvalidArgument()
+    {
+        var schema = new JsonObject { ["type"] = "string", ["pattern"] = "^(a|aa|a?a)+$" };
+        var error = Assert.Throws<ArgumentException>(() => SchemaValidator.Validate(new string('a', 64) + "!", schema));
+        Assert.Contains("pattern evaluation timed out", error.Message);
+    }
+
+    [Fact]
     public void UnknownToolsFailClosed()
     {
         Assert.Throws<ArgumentException>(() => ToolCatalog.Get("execute_arbitrary_code"));

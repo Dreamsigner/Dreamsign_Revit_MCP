@@ -16,7 +16,20 @@ public static class Commands
         return CodeModeCommands.ExitCode(result);
     }
 
-    private static async Task<JsonNode> ExecuteAsync(CommandOptions options, StateStore store) => options.Command switch
+    /// <summary>Runs a parsed command; any failure becomes the JSON error of <see cref="CodeModeCommands.ErrorFor"/>.</summary>
+    public static async Task<JsonNode> ExecuteAsync(CommandOptions options, StateStore store)
+    {
+        try
+        {
+            return await DispatchAsync(options, store);
+        }
+        catch (Exception e)
+        {
+            return CodeModeCommands.ErrorFor(e);
+        }
+    }
+
+    private static async Task<JsonNode> DispatchAsync(CommandOptions options, StateStore store) => options.Command switch
     {
         "run" => await RunScriptAsync(options, store),
         "status" => await CodeModeCommands.StatusAsync(new BridgeRuntime(store, new NamedPipeTransport()), CancellationToken.None),

@@ -70,6 +70,27 @@ public sealed class CodeModeCommandTests : IDisposable
     }
 
     [Fact]
+    public async Task CommandFailuresAreReturnedAsJsonErrors()
+    {
+        var data = Path.Combine(directory, "unconfigured");
+        var status = CommandOptions.Parse(["status", "--data-dir", data]);
+
+        var missing = await Commands.ExecuteAsync(status, new StateStore(data));
+        Assert.Equal("STATE_ERROR", missing["code"]!.GetValue<string>());
+
+        Directory.CreateDirectory(data);
+        File.WriteAllText(Path.Combine(data, "project-state.json"), "{}");
+        var corrupt = await Commands.ExecuteAsync(status, new StateStore(data));
+        Assert.False(corrupt["success"]!.GetValue<bool>());
+        Assert.Equal("INTERNAL_ERROR", corrupt["code"]!.GetValue<string>());
+        Assert.StartsWith(nameof(NullReferenceException), corrupt["message"]!.GetValue<string>());
+
+        var run = CommandOptions.Parse(["run", Script("corrupt.csx", "return 1;"), "--data-dir", data]);
+        var script = await Commands.ExecuteAsync(run, new StateStore(data));
+        Assert.Equal("INTERNAL_ERROR", script["code"]!.GetValue<string>());
+    }
+
+    [Fact]
     public async Task RunSendsScriptSourceInReadMode()
     {
         var fake = Bridge((op, a) => new JsonObject { ["success"] = true, ["output"] = new JsonArray(1), ["truncated"] = false });

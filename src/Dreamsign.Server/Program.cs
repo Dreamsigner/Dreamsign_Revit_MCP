@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Dreamsign.Contracts;
 
 namespace Dreamsign.Server;
@@ -7,21 +6,23 @@ public static class Program
 {
     public static async Task<int> Main(string[] args)
     {
+        CommandOptions options;
         try
         {
-            var options = CommandOptions.Parse(args);
-            if (options.Command == "help")
-            {
-                Console.WriteLine(Help);
-                return 0;
-            }
-            return await Commands.RunAsync(options, new StateStore(options.DataDirectory));
+            options = CommandOptions.Parse(args);
         }
-        catch (Exception e) when (e is ArgumentException or IOException or UnauthorizedAccessException or InvalidOperationException or JsonException or System.Xml.XmlException)
+        catch (ArgumentException e)
         {
+            // Invalid command-line syntax is reported on standard error; command failures are JSON on standard output.
             Console.Error.WriteLine(e.Message);
             return 2;
         }
+        if (options.Command == "help")
+        {
+            Console.WriteLine(Help);
+            return 0;
+        }
+        return await Commands.RunAsync(options, new StateStore(options.DataDirectory));
     }
 
     public const string Help = """

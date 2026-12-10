@@ -89,7 +89,19 @@ public static class SchemaValidator
     {
         if (text.Length < (schema["minLength"]?.GetValue<int>() ?? 0) || text.Length > (schema["maxLength"]?.GetValue<int>() ?? int.MaxValue))
             Fail(path, "invalid string length");
-        if (schema["pattern"] is JsonNode pattern && !Regex.IsMatch(text, pattern.GetValue<string>(), RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1)))
+        if (schema["pattern"] is not JsonNode pattern)
+            return;
+        bool matches;
+        try
+        {
+            matches = Regex.IsMatch(text, pattern.GetValue<string>(), RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            Fail(path, "pattern evaluation timed out");
+            return;
+        }
+        if (!matches)
             Fail(path, "invalid pattern");
     }
     private static void ValidateNumber(JsonNode? value, JsonValueKind kind, JsonObject schema, string path)
