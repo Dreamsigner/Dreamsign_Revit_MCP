@@ -37,6 +37,16 @@ public class ContractTests
     }
 
     [Fact]
+    public void ProductVersionIsConsistentAndAcceptedByTheBridgeCheck()
+    {
+        var props = System.Xml.Linq.XDocument.Load(Path.Combine(ArchitectureTests.RepositoryRoot(), "Directory.Build.props"));
+        Assert.Equal(ToolCatalog.Version, props.Descendants("Version").Single().Value);
+        Assert.Equal("0.8.0", ToolCatalog.Version);
+        Assert.True(Dreamsign.Server.BridgeRuntime.SupportsCodeMode(ToolCatalog.Version));
+        Assert.Contains(ToolCatalog.Version, Dreamsign.Server.Program.Help, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void UnknownToolsFailClosed()
     {
         Assert.Throws<ArgumentException>(() => ToolCatalog.Get("execute_arbitrary_code"));

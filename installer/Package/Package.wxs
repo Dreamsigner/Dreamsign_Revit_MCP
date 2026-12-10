@@ -23,7 +23,7 @@
   <Launch Condition="Installed OR WIX_UPGRADE_DETECTED OR NOT EXISTING_SHARED_MANIFEST" Message="Un manifeste commun AstraRevitBridge.addin existe déjà. Faites vérifier son origine avant d’installer Dreamsign MCP ; aucun remplacement automatique n’est effectué."/>
   <StandardDirectory Id="ProgramFiles64Folder">
    <Directory Id="DreamsignPrograms" Name="DreamsignRevitMCP"><Directory Id="INSTALLFOLDER" Name="$(var.ProductVersion)">
-    <Component Id="ServerPayload" Guid="ED67EA79-D734-4C86-9CC4-3D62AB480524">
+    <Component Id="ServerPayload" Guid="A46DDD31-335E-40ED-ACDD-60BA4170545B">
      <File Id="ServerExecutable" Source="$(var.PayloadDirectory)\Dreamsign.Revit.Mcp.exe" KeyPath="yes"/>
      <File Source="$(var.PayloadDirectory)\README.md"/>
      <File Source="$(var.PayloadDirectory)\LICENSE"/>
@@ -34,7 +34,7 @@
      <RemoveFolder Id="RemoveProgramsRoot" Directory="DreamsignPrograms" On="uninstall"/>
     </Component>
     <Directory Id="AddinPayloadDirectory" Name="addin">
-     <Component Id="AddinPayload" Guid="F687F784-8A60-4748-867C-BE08DF88C924">
+     <Component Id="AddinPayload" Guid="2115E78C-9A0E-4399-B650-351A20B56363">
       <File Id="RevitAssembly" Source="$(var.PayloadDirectory)\addin\Dreamsign.Revit.dll" KeyPath="yes"/>
       <File Source="$(var.PayloadDirectory)\addin\Dreamsign.Contracts.dll"/>
       <File Source="$(var.PayloadDirectory)\addin\Dreamsign.Desktop.dll"/>
@@ -47,7 +47,7 @@
      </Component>
     </Directory>
     <Directory Id="LicenseDirectory" Name="licenses">
-     <Component Id="LicensePayload" Guid="D37D48F2-1C7A-45A9-89BF-9BEC75744E5C">
+     <Component Id="LicensePayload" Guid="777C3BC9-CC0F-4397-8D3C-77CC77ACBCE3">
       <File Source="$(var.PayloadDirectory)\licenses\DOTNET-LICENSE.txt" KeyPath="yes"/>
       <File Source="$(var.PayloadDirectory)\licenses\DOTNET-ThirdPartyNotices.txt"/>
       <File Source="$(var.PayloadDirectory)\licenses\WiX-MS-RL.txt"/>

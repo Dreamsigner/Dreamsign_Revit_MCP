@@ -25,8 +25,8 @@ public static class Program
         return await Commands.RunAsync(options, new StateStore(options.DataDirectory));
     }
 
-    public const string Help = """
-        Dreamsign Revit Code Mode 0.7.0 — C# / .NET 10 / Revit 2027
+    public const string Help = $"""
+        Dreamsign Revit Code Mode {ToolCatalog.Version} — C# / .NET 10 / Revit 2027
         run         FILE.csx [--preview | --apply PLAN_ID] [--max-output 256..100000] [--data-dir DIR]
                                                      Run, preview or apply a C# script in Revit
         status      [--data-dir DIR]                 Target, revision and document token
