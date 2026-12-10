@@ -15,6 +15,12 @@ creates an unsaved document from a template, save the new document before
 selecting it. Use APIs appropriate to the target, such as `Doc.FamilyManager`
 in a family document.
 
+To work with multiple files open in the same Revit window, authorize them in
+the panel under **Mode multidocument**, then close the panel. Activate the
+intended tab and run `status` before each operation. Each invocation uses
+one authorized active document. Apply a plan in the document and view used
+to preview it.
+
 Use the Autodesk Revit API directly from a C# script whenever it can satisfy
 the request within the authorized scope of Code Mode. Consider Dynamo when the
 user explicitly requests it or the task requires a Dynamo graph or a

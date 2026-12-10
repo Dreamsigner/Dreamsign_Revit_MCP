@@ -7,6 +7,12 @@ public sealed record BridgeTarget(string Document, string Path, int? Pid = null)
     public static BridgeTarget FromJson(JsonObject target) => new(
         target["document"]?.GetValue<string>() ?? "", target["path"]?.GetValue<string>() ?? "", target["pid"]?.GetValue<int>());
     public JsonObject ToJson() => new() { ["document"] = Document, ["path"] = Path, ["pid"] = Pid };
+    public bool MatchesDocument(string? document, string? path) =>
+        Document == document && path is not null && System.IO.Path.IsPathFullyQualified(path) &&
+        string.Equals(System.IO.Path.GetFullPath(Path), System.IO.Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase);
+
+    public bool MatchesDocument(BridgeTarget other) => MatchesDocument(other.Document, other.Path);
+
     public void Validate()
     {
         if (string.IsNullOrWhiteSpace(Document) || !System.IO.Path.IsPathFullyQualified(Path))

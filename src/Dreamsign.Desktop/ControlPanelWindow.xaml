@@ -4,7 +4,9 @@
  FontFamily="Segoe UI Variable, Segoe UI" FontSize="14" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
  <Window.Resources><ResourceDictionary><ResourceDictionary.MergedDictionaries>
   <ResourceDictionary Source="PanelTheme.xaml"/>
- </ResourceDictionary.MergedDictionaries></ResourceDictionary></Window.Resources>
+ </ResourceDictionary.MergedDictionaries>
+  <BooleanToVisibilityConverter x:Key="SelectionVisibility"/>
+ </ResourceDictionary></Window.Resources>
  <Window.Background><StaticResource ResourceKey="Canvas"/></Window.Background>
  <Window.Foreground><StaticResource ResourceKey="Ink"/></Window.Foreground>
  <Grid Background="{StaticResource Canvas}">
@@ -44,10 +46,44 @@
       <TextBlock x:Name="TargetText" Style="{StaticResource SecondaryText}" Margin="0,12,0,0"/>
       <Grid Margin="0,20,0,0">
        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="20"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-       <TextBlock Text="L’autorisation est liée au fichier sélectionné." Style="{StaticResource SecondaryText}" VerticalAlignment="Center"/>
+       <TextBlock x:Name="TargetHelp" Text="L’autorisation est liée au fichier sélectionné." Style="{StaticResource SecondaryText}" VerticalAlignment="Center"/>
        <Button x:Name="UseProjectButton" Grid.Column="2" Content="Utiliser ce document" Style="{StaticResource PrimaryButton}" Click="SelectProject"
         AutomationProperties.Name="Utiliser le document Revit actif"/>
       </Grid>
+      <Expander x:Name="MultiDocumentSettings" Header="Mode multidocument" Margin="0,16,0,0" Visibility="Collapsed">
+       <StackPanel Margin="0,10,0,0">
+        <TextBlock Style="{StaticResource SecondaryText}" TextWrapping="Wrap"
+         Text="Sélectionnez au moins deux fichiers. Dans Revit, activez l’onglet du fichier sur lequel l’assistant doit agir."/>
+        <ListBox x:Name="DocumentChoices" SelectionMode="Multiple" MaxHeight="170" MinHeight="54" Margin="0,10,0,10"
+         ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Fichiers Revit à autoriser">
+         <ListBox.ItemTemplate>
+          <DataTemplate>
+           <DockPanel Margin="8,5" ToolTip="{Binding Path}">
+            <Border DockPanel.Dock="Left" Width="16" Height="16" Margin="0,0,10,0" VerticalAlignment="Center"
+             BorderBrush="{StaticResource MutedInk}" BorderThickness="1" CornerRadius="3">
+             <TextBlock Text="✓" Foreground="{StaticResource Ink}" FontSize="11" FontWeight="Bold"
+              HorizontalAlignment="Center" VerticalAlignment="Center"
+              Visibility="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}, Converter={StaticResource SelectionVisibility}}"/>
+            </Border>
+            <StackPanel>
+             <TextBlock Text="{Binding Document}" TextWrapping="Wrap" FontWeight="SemiBold"/>
+             <TextBlock Text="{Binding Path}" TextWrapping="Wrap" Style="{StaticResource SecondaryText}"/>
+            </StackPanel>
+           </DockPanel>
+          </DataTemplate>
+         </ListBox.ItemTemplate>
+         <ListBox.ItemContainerStyle>
+          <Style TargetType="ListBoxItem">
+           <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+           <Setter Property="AutomationProperties.Name" Value="{Binding Path}"/>
+           <Setter Property="FocusVisualStyle" Value="{StaticResource KeyboardFocus}"/>
+          </Style>
+         </ListBox.ItemContainerStyle>
+        </ListBox>
+        <Button x:Name="UseMultipleDocumentsButton" Content="Autoriser les fichiers sélectionnés" Click="SelectMultipleDocuments"
+         HorizontalAlignment="Left" IsEnabled="False"/>
+       </StackPanel>
+      </Expander>
      </StackPanel>
     </Border>
     <Border Style="{StaticResource GroupSurface}">

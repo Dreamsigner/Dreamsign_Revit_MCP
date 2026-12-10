@@ -29,7 +29,10 @@ The MSI guard targets .NET Framework 4.8 because it is hosted by WiX DTF.
 1. `ToolCatalog` selects the profile and loads the shared `tool-catalog.json` resource.
 2. `BridgeRuntime` validates arguments and acquires the local-state lease.
 3. `TargetResolver` matches the saved document title and full path. Multiple
-   matches are rejected; selecting another Revit tab does not authorize it.
+   instances matching a single configured document are rejected. In the
+   multi-document mode, the server probes only the configured Revit instance
+   and routes the request to its active document if its title and path match
+   an explicit authorization.
 4. `NamedPipeTransport` sends a request with a unique ID and expected target.
 5. The add-in validates the request again and schedules an `ExternalEvent`.
    The handler checks the active document and performs the Revit operation.
@@ -44,7 +47,8 @@ The pipe is restricted to the current Windows user. Requests are limited to
 - Each user has a separate state directory under `%LOCALAPPDATA%\DreamsignRevitMCP`.
 - A file lease excludes concurrent operations using the same state directory.
 - State replacement is atomic. Selecting a different model backs up state and
-  resets model-specific mappings; changing only the PID preserves them.
+  resets model-specific mappings in single-document mode. Multi-document mode
+  keeps mappings and operation summaries scoped to each authorized file.
 - Writes require a document token. Prepared plans expire after five minutes,
   are bound to document/revision/view, and can be applied once.
 - Revit transactions own model changes. A successful edit and a successful save

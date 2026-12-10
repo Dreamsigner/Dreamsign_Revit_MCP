@@ -2269,7 +2269,7 @@
   },
   {
     "name": "discover_instances",
-    "description": "Find the single open instance matching the configured project path; read only.",
+    "description": "Find the configured Revit instance and its authorized active document; read only.",
     "inputSchema": {
       "type": "object",
       "properties": {},

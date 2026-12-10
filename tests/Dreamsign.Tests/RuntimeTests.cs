@@ -49,6 +49,60 @@ public sealed class RuntimeTests : IDisposable
     }
 
     [Fact]
+    public async Task MultiDocumentModeRoutesWithinOneWindowAndKeepsEachMapping()
+    {
+        Directory.CreateDirectory(directory);
+        var first = new BridgeTarget("Dreamsign_MCP_SameTitle", Path.Combine(directory, "Dreamsign_MCP_A.rvt"), 7);
+        var second = new BridgeTarget(first.Document, Path.Combine(directory, "Dreamsign_MCP_B.rfa"), 7);
+        File.WriteAllText(first.Path, "");
+        File.WriteAllText(second.Path, "");
+        var store = new StateStore(directory);
+        store.Configure(first);
+        store.SelectMultipleDocuments([first, second]);
+        var active = first;
+        var fake = new FakeTransport((operation, _, target) => Task.FromResult(operation switch
+        {
+            "get_active_document" when !target.MatchesDocument(active) => ToolCatalog.Error("REVIT_ERROR", "WRONG_DOCUMENT_PATH: no action executed"),
+            "get_active_document" => new JsonObject { ["success"] = true, ["document"] = active.Document, ["path"] = active.Path, ["pid"] = 7 },
+            _ => new JsonObject
+            {
+                ["success"] = true,
+                ["results"] = new JsonArray(new JsonObject { ["success"] = true, ["source_id"] = "element", ["unique_id"] = target.Path })
+            }
+        }), [7, 8]);
+        var runtime = new BridgeRuntime(store, fake, "full");
+        async Task SaveAsync()
+        {
+            Assert.True((await runtime.HandleAsync("save_project", new()
+            {
+                ["document_token"] = "token"
+            }))["success"]!.GetValue<bool>());
+        }
+
+        await SaveAsync();
+        active = second;
+        await SaveAsync();
+        var local = await runtime.HandleAsync("get_project_state", new());
+        Assert.Equal(second.Path, local["target"]!["path"]!.ToString());
+        var state = store.Read();
+        Assert.Equal(first.Path, StateStore.DocumentState(state, first)["mapping"]!["element"]!["unique_id"]!.ToString());
+        Assert.Equal(second.Path, StateStore.DocumentState(state, second)["mapping"]!["element"]!["unique_id"]!.ToString());
+        Assert.Equal(new[] { first, second }, fake.Calls.Where(call => call.Operation == "save_project").Select(call => call.Target));
+        Assert.All(fake.Calls, call => Assert.Equal(7, call.Target.Pid));
+
+        active = second with
+        {
+            Path = Path.Combine(directory, "Dreamsign_MCP_NotAuthorized.rfa")
+        };
+        var rejected = await runtime.HandleAsync("save_project", new()
+        {
+            ["document_token"] = "token"
+        });
+        Assert.Equal("TARGET_UNAVAILABLE", rejected["code"]!.ToString());
+        Assert.Equal(2, fake.Calls.Count(call => call.Operation == "save_project"));
+    }
+
+    [Fact]
     public async Task HiddenAndInvalidToolsAreRejectedBeforeDiscovery()
     {
         var fake = new FakeTransport((op, a, t) => throw new Exception("Must not reach transport"), [7]);

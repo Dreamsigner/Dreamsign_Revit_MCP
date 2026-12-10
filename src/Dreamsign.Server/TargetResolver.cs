@@ -5,6 +5,25 @@ namespace Dreamsign.Server;
 
 public static class TargetResolver
 {
+    public static async Task<(BridgeTarget? Target, JsonObject Result)> ResolveActiveAuthorizedAsync(
+        IReadOnlyList<BridgeTarget> targets, IBridgeTransport transport, CancellationToken cancellationToken)
+    {
+        foreach (var target in targets)
+        {
+            target.Validate();
+            var result = await transport.SendAsync("get_active_document", new(), target, cancellationToken);
+            if (result["success"]?.GetValue<bool>() == true)
+            {
+                if (target.MatchesDocument(result["document"]?.ToString(), result["path"]?.ToString()))
+                    return (target, result);
+            }
+            else if (result["code"]?.ToString() != "REVIT_ERROR" ||
+                result["message"]?.ToString().StartsWith("WRONG_DOCUMENT", StringComparison.Ordinal) != true)
+                return (null, result);
+        }
+        return (null, ToolCatalog.Error("TARGET_UNAVAILABLE", "Activate an authorized Revit document in the configured window."));
+    }
+
     public static async Task<JsonObject> ResolveAsync(BridgeTarget target, IBridgeTransport transport, CancellationToken cancellationToken = default)
     {
         target.Validate();
@@ -27,7 +46,7 @@ public static class TargetResolver
                 outdated = true;
                 continue;
             }
-            if (!Path.IsPathFullyQualified(path) || !string.Equals(Path.GetFullPath(path), Path.GetFullPath(target.Path), StringComparison.OrdinalIgnoreCase))
+            if (!target.MatchesDocument(result["document"]?.ToString(), path))
                 continue;
             matches.Add(new JsonObject { ["pid"] = candidate, ["document"] = target.Document, ["path"] = path, ["bridge_version"] = result["bridge_version"]?.DeepClone() });
         }

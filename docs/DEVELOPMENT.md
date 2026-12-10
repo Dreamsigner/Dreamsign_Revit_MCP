@@ -24,6 +24,13 @@ ce document**. La ligne de commande offre la même sélection avec
 `configure --document TITRE --path CHEMIN_ABSOLU`. Lorsque Revit crée un document
 sans chemin à partir d’un gabarit, enregistrer le document avant de le sélectionner.
 
+Pour travailler sur plusieurs fichiers ouverts dans la même fenêtre, utiliser
+**Mode multidocument** dans le panneau. L’autorisation s’applique à la liste
+validée pour cette instance de Revit. Fermer le panneau, activer un onglet
+autorisé et vérifier la cible avant chaque opération. **Utiliser uniquement ce
+document** rétablit le mode à un seul fichier. Un script utilise `Doc` et
+`UiDoc` du fichier actif sélectionné pour cette exécution.
+
 Depuis Codex ou PowerShell, lancer `status` pour vérifier la cible.
 `run FILE.csx` exécute une lecture. Pour modifier le document, le script ouvre ses
 transactions Revit sur `Doc` et les termine avant de rendre la main. Choisir des

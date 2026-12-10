@@ -44,6 +44,14 @@ Exemples : « Liste les niveaux sans modifier le modèle » ou « Prépare le pa
 des allèges de ces fenêtres à 0,80 m ». Commencer par le mode **Lecture seule**.
 Les dimensions sont en mètres et les surfaces en m².
 
+### Travailler sur plusieurs fichiers
+
+Ouvrir les fichiers enregistrés dans la même fenêtre Revit. Dans **Dreamsign MCP → Mode multidocument**, sélectionner les fichiers à autoriser, puis cliquer sur **Autoriser les fichiers sélectionnés** et **Terminer**.
+
+Activer l’onglet du fichier voulu avant chaque opération, puis vérifier la cible avec `status` dans Code Mode ou `get_active_document` via MCP. Le mode s’applique à une opération et à un fichier actif à la fois. Un aperçu doit être appliqué dans le fichier et la vue où il a été préparé.
+
+Ce mode demande le serveur et le complément issus de la même version qui inclut la fonctionnalité. Après un redémarrage de Revit, réactiver le mode dans le panneau.
+
 ## Dreamsign Revit Code Mode
 
 Dans la 0.7.0, Dreamsign Revit Code Mode permet à l’assistant
@@ -78,8 +86,8 @@ murs par niveau ? ». L’assistant utilise `status`, `run FICHIER.csx` et
 
 ## Limites
 
-La cible est vérifiée par titre et chemin complet ; changer d’onglet ne change
-pas son autorisation. Après un délai dépassé, relire l’état du modèle avant toute
+La cible est vérifiée par titre et chemin complet. Seuls les fichiers explicitement
+autorisés sont accessibles. Après un délai dépassé, relire l’état du modèle avant toute
 nouvelle écriture : les opérations ne sont pas relancées automatiquement.
 Le panneau modal doit être fermé avant les appels MCP.
 

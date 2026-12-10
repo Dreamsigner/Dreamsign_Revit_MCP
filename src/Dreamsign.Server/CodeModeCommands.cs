@@ -41,9 +41,6 @@ public static class CodeModeCommands
             var arguments = new JsonObject { ["source"] = source, ["mode"] = mode, ["max_output"] = maxOutput };
             if (planId is not null)
                 arguments["plan_id"] = planId;
-            var encoded = NamedPipeTransport.EncodedRequestBytes("run_script", arguments, runtime.Target);
-            if (encoded > ToolCatalog.RequestBytes)
-                throw new ArgumentException($"Script too large once encoded ({encoded} bytes > {ToolCatalog.RequestBytes})");
             result = await runtime.HandleAsync("run_script", arguments, ct);
         }
         catch (ArgumentException e) { result = ToolCatalog.Error("INVALID_ARGUMENTS", e.Message); }

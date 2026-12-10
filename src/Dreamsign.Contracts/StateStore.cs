@@ -41,27 +41,80 @@ public sealed class StateStore(string directory)
     public void Configure(BridgeTarget target)
     {
         target.Validate();
-        var state = File.Exists(StatePath) ? Read() : new JsonObject
-        {
-            ["version"] = 1,
-            ["decisions"] = new JsonObject { ["units"] = "meters" },
-            ["open_items"] = new JsonArray(),
-            ["baseline"] = new JsonObject { ["live"] = false, ["counts"] = new JsonObject() },
-            ["mapping"] = new JsonObject()
-        };
+        var state = File.Exists(StatePath) ? Read() : NewDocumentState(target);
         // Mapping and baseline belong to one exact target and cannot migrate to a different model.
-        if (state["target"]?["document"]?.ToString() != target.Document ||
-            !string.Equals(state["target"]?["path"]?.ToString(), target.Path, StringComparison.OrdinalIgnoreCase))
+        var changedDocument = !BridgeTarget.FromJson(state["target"]!.AsObject()).MatchesDocument(target);
+        if (changedDocument || state["multi_document"] is not null)
+            Backup();
+        if (changedDocument)
         {
-            if (File.Exists(StatePath))
-                Backup();
             state["mapping"] = new JsonObject();
             state["baseline"] = new JsonObject { ["live"] = false, ["counts"] = new JsonObject() };
             state.Remove("last_operation");
+            state.Remove("mapping_status");
         }
+        state.Remove("multi_document");
         state["target"] = target.ToJson();
         Save(state);
     }
+
+    public void SelectMultipleDocuments(IReadOnlyList<BridgeTarget> targets)
+    {
+        if (targets.Count < 2)
+            throw new ArgumentException("Sélectionnez au moins deux documents enregistrés.");
+        var pid = targets[0].Pid;
+        var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var normalized = targets.Select(target =>
+        {
+            target.Validate();
+            if (pid is null || target.Pid != pid || !IsSupportedDocumentPath(target.Path)
+                || !paths.Add(Path.GetFullPath(target.Path)))
+                throw new ArgumentException("Sélectionnez des fichiers Revit distincts ouverts dans la même fenêtre.");
+            return target with
+            {
+                Path = Path.GetFullPath(target.Path)
+            };
+        }).ToArray();
+
+        using var lease = AcquireLease();
+        var state = File.Exists(StatePath) ? Read() : NewDocumentState(normalized[0]);
+        var primary = BridgeTarget.FromJson(state["target"]!.AsObject());
+        var previous = state["multi_document"]?.AsArray();
+        var documents = new JsonArray();
+        foreach (var target in normalized)
+        {
+            var entry = previous?.OfType<JsonObject>()
+                .FirstOrDefault(item => target.MatchesDocument(BridgeTarget.FromJson(item["target"]!.AsObject())))
+                ?.DeepClone().AsObject() ?? NewDocumentState(target);
+            entry["target"] = target.ToJson();
+            // Reuse the primary document's existing state while it is authorized in this mode.
+            documents.Add(primary.MatchesDocument(target) ? new JsonObject { ["target"] = target.ToJson() } : entry);
+        }
+        Backup();
+        state["multi_document"] = documents;
+        Save(state);
+    }
+
+    public static BridgeTarget[] MultipleDocuments(JsonObject state) =>
+        state["multi_document"]?.AsArray().Select(entry => BridgeTarget.FromJson(entry!["target"]!.AsObject())).ToArray() ?? [];
+
+    public static JsonObject DocumentState(JsonObject state, BridgeTarget target)
+    {
+        if (target.MatchesDocument(BridgeTarget.FromJson(state["target"]!.AsObject())))
+            return state;
+        return state["multi_document"]!.AsArray().OfType<JsonObject>()
+            .Single(entry => target.MatchesDocument(BridgeTarget.FromJson(entry["target"]!.AsObject())));
+    }
+
+    private static JsonObject NewDocumentState(BridgeTarget target) => new()
+    {
+        ["version"] = 1,
+        ["target"] = target.ToJson(),
+        ["decisions"] = new JsonObject { ["units"] = "meters" },
+        ["open_items"] = new JsonArray(),
+        ["baseline"] = new JsonObject { ["live"] = false, ["counts"] = new JsonObject() },
+        ["mapping"] = new JsonObject()
+    };
     public void Backup()
     {
         if (File.Exists(StatePath))
@@ -78,14 +131,15 @@ public sealed class StateStore(string directory)
         }
         finally { if (File.Exists(temp)) File.Delete(temp); }
     }
-    public string Record(string operation, JsonObject result)
+    public string Record(string operation, JsonObject result, BridgeTarget? target = null)
     {
         var id = Guid.TryParse(result["request_id"]?.ToString(), out var parsed) ? parsed : Guid.NewGuid();
         var reports = Path.Combine(DirectoryPath, "reports");
         Directory.CreateDirectory(reports);
         var path = Path.Combine(reports, id.ToString("D") + ".json");
         File.WriteAllText(path, new JsonObject { ["utc"] = DateTime.UtcNow.ToString("o"), ["operation"] = operation, ["result"] = result.DeepClone() }.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
-        var state = Read();
+        var root = Read();
+        var state = target is null ? root : DocumentState(root, target);
         state["last_operation"] = new JsonObject { ["utc"] = DateTime.UtcNow.ToString("o"), ["operation"] = operation, ["success"] = result["success"]?.DeepClone(), ["request_id"] = result["request_id"]?.DeepClone(), ["detail_report"] = path };
         var mapping = state["mapping"]?.AsObject() ?? new JsonObject();
         if (state["mapping"] is null)
@@ -105,7 +159,7 @@ public sealed class StateStore(string directory)
             if (result["success"]?.GetValue<bool>() == true && operation == "run_workflow")
                 state["mapping_status"] = "refresh_required_after_category_delete";
         }
-        Save(state);
+        Save(root);
         return path;
     }
 }

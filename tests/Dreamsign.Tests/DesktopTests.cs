@@ -49,6 +49,68 @@ public sealed class DesktopTests
     }
 
     [Fact]
+    public void MultiDocumentSelectionRequiresAnExplicitClickAndTwoFiles()
+    {
+        Exception? failure = null;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                var first = new BridgeTarget("Dreamsign_MCP_Project", @"C:\Tests\Dreamsign_MCP_Project.rvt", 7);
+                var second = new BridgeTarget("Dreamsign_MCP_Family", @"C:\Tests\Dreamsign_MCP_Family.rfa", 7);
+                IReadOnlyList<BridgeTarget> selected = [first];
+                var window = new ControlPanelWindow(
+                    () => new(first.Document, first.Path, first.Document, true, true, "Aucun échange reçu", @"C:\Tests",
+                        @"C:\Tools\Dreamsign.Revit.Mcp.exe", [first, second], selected, selected.Count > 1, selected.Count > 1),
+                    () => selected = [first], (_, _) => { }, files => selected = files);
+                window.Left = -10000;
+                window.Top = -10000;
+                window.WindowStartupLocation = WindowStartupLocation.Manual;
+                window.ShowInTaskbar = false;
+                window.ShowActivated = false;
+                try
+                {
+                    window.Show();
+                    var mode = (Expander)window.FindName("MultiDocumentSettings");
+                    mode.IsExpanded = true;
+                    window.UpdateLayout();
+                    var choices = (ListBox)window.FindName("DocumentChoices");
+                    var apply = (Button)window.FindName("UseMultipleDocumentsButton");
+                    Assert.False(apply.IsEnabled);
+                    choices.SelectedItems.Add(second);
+                    Assert.True(apply.IsEnabled);
+                    Assert.Single(selected);
+                    apply.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Assert.Equal(new[] { first, second }, selected);
+                    Assert.Contains("Mode multidocument actif", ((TextBlock)window.FindName("TargetText")).Text);
+                    var preview = Environment.GetEnvironmentVariable("DREAMSIGN_UI_PREVIEW");
+                    if (preview is not null)
+                    {
+                        Capture(window, Path.ChangeExtension(preview, ".multi.png"));
+                        window.Width = window.MinWidth;
+                        window.Height = window.MinHeight;
+                        window.UpdateLayout();
+                        apply.BringIntoView();
+                        window.UpdateLayout();
+                        Capture(window, Path.ChangeExtension(preview, ".multi-compact.png"));
+                    }
+                    var single = (Button)window.FindName("UseProjectButton");
+                    single.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Assert.Single(selected);
+                    Assert.False(mode.IsExpanded);
+                }
+                finally { window.Close(); window.Dispatcher.InvokeShutdown(); }
+            }
+            catch (Exception error) { failure = error; }
+        });
+        thread.IsBackground = true;
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        Assert.True(thread.Join(TimeSpan.FromSeconds(20)), "WPF test timed out");
+        Assert.Null(failure);
+    }
+
+    [Fact]
     public void PanelSelectsOnlyOnClickAndConfiguresChosenClient()
     {
         Exception? failure = null;
