@@ -5,15 +5,15 @@ de validation. Une fusion dans `main` ne publie pas de binaire.
 
 ## Construire et qualifier
 
-1. Choisir la version et mettre à jour `Directory.Build.props`, `ToolCatalog.Version`,
-   l’aide du serveur et le changelog dans la même PR. L’installateur tire sa version
+1. Choisir la version et mettre à jour `Directory.Build.props`, `ToolCatalog.Version`
+   et le changelog dans la même PR ; l’aide reprend `ToolCatalog.Version`. L’installateur tire sa version
    et ses noms de sortie de `Directory.Build.props`. Le changement de répertoire
    versionné exige de nouveaux identifiants pour les composants MSI du serveur,
    du complément et des licences. Le manifeste Revit garde son emplacement et
    son identifiant de composant.
 2. Restaurer les dépendances verrouillées, exécuter les tests hors Revit et compiler
    le complément contre l’installation locale Revit prise en charge.
-3. Publier le serveur autonome avec le complément, puis construire le bundle :
+3. Publier l’exécutable autonome avec le complément, puis construire le bundle :
 
 ```text
 dotnet publish src/Dreamsign.Server/Dreamsign.Server.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeRevitAddin=true -p:RestoreLockedMode=true -o artifacts/win-x64
@@ -44,6 +44,6 @@ Une fois publiée, télécharger l’EXE sans authentification et comparer son S
 Mettre ensuite à jour le lien utilisateur. Ne pas déplacer un tag public ou
 remplacer silencieusement les fichiers d’une release déjà publiée.
 
-La CI hébergée produit un **serveur seul**, pas l’installateur complet : elle ne
+La CI hébergée produit l’**exécutable seul**, pas l’installateur complet : elle ne
 dispose pas de l’API Revit. La signature nécessite un véritable certificat
 d’éditeur ; sinon indiquer explicitement que les binaires ne sont pas signés.

@@ -1,24 +1,24 @@
 # Installation commune et migration depuis 0.5
 
-Ce guide décrit l’installation commune et la migration depuis 0.5. La version 0.7.0 est publiée en stable. Son cycle d’installation complet reste à qualifier. Les installateurs disponibles sont ceux des [Releases](https://github.com/Dreamsigner/Dreamsign_Revit_MCP/releases). Conserver l’ancien installateur et les sauvegardes pendant la migration. L’installation commune ne retire pas automatiquement les installations privées des autres comptes.
+Ce guide décrit l’installation commune et la migration depuis 0.5. La version 0.8.0 n’est pas encore publiée ni qualifiée ; les chemins ci-dessous utilisent son dossier versionné. Les installateurs disponibles sont ceux des [Releases](https://github.com/Dreamsigner/Dreamsign_Revit_MCP/releases). Conserver l’ancien installateur et les sauvegardes pendant la migration. L’installation commune ne retire pas automatiquement les installations privées des autres comptes.
 
 ## Droits et séparation des données
 
 | Emplacement | Usage | Droits requis |
 |---|---|---|
-| `%ProgramFiles%\DreamsignRevitMCP\0.7.0` | Serveur, complément et licences partagés | Administrateur pour installer, réparer ou désinstaller |
+| `%ProgramFiles%\DreamsignRevitMCP\0.8.0` | Exécutable, complément et licences partagés | Administrateur pour installer, réparer ou désinstaller |
 | `%ProgramFiles%\Autodesk\Revit\Addins\2027\AstraRevitBridge.addin` | Enregistrement commun du complément | Administrateur pour modifier |
-| `HKLM\Software\Dreamsigner\RevitMCP` — vue 64 bits | Chemin du serveur commun et version | Lecture en usage normal, écriture par l’installation |
-| `%LOCALAPPDATA%\DreamsignRevitMCP` | Cible, correspondances, rapports, sauvegardes et journaux de cet utilisateur | Utilisateur courant |
-| Configuration de l’assistant | Connexion MCP individuelle | Utilisateur courant |
+| `HKLM\Software\Dreamsigner\RevitMCP` — vue 64 bits | Chemin de l’exécutable commun et version | Lecture en usage normal, écriture par l’installation |
+| `%LOCALAPPDATA%\DreamsignRevitMCP` | Cible, sauvegardes et journaux de cet utilisateur | Utilisateur courant |
+| Dossier de compétences de l’assistant | Guide Code Mode installé par `install-skill` ou le panneau | Utilisateur courant |
 
-Il n’existe aucun service Windows ni compte supplémentaire. Revit et le serveur
+Il n’existe aucun service Windows ni compte supplémentaire. Revit et l’exécutable
 s’exécutent avec l’identité de l’utilisateur. Le pipe garde `CurrentUserOnly`.
 Les journaux du bridge vont dans `logs/bridge-PID.log` du dossier personnel,
 jamais à côté des DLL sous Program Files. Les paramètres avancés peuvent
 changer le dossier personnel ; ne pas choisir un dossier partagé entre comptes.
 
-Le MSI ne lit pas les reçus des utilisateurs et n’exécute pas le serveur en
+Le MSI ne lit pas les reçus des utilisateurs et n’exécute pas l’exécutable en
 tant qu’administrateur. Il possède les fichiers communs, le registre et le
 manifeste. L’action WiX XmlFile écrit le chemin absolu de la DLL dans le
 manifeste, avec support du rollback. Un manifeste commun préexistant bloque
@@ -60,7 +60,7 @@ pour retirer cette dernière, enregistrer les projets et fermer Revit soi-même.
 1. Depuis la session ayant installé 0.5, conserver son EXE et ses sauvegardes.
 2. Désinstaller 0.5 avec son EXE ou les applications installées de Windows. Sa désinstallation conserve les modèles, l’état et les rapports ; les modifications des configurations sont sauvegardées.
 3. Installer 0.6 pour l’ordinateur avec l’autorisation administrateur.
-4. Au prochain lancement volontaire de Revit, ouvrir **Compléments → Dreamsign MCP**, choisir le projet et configurer l’assistant. Cela met à jour son chemin de serveur avec sauvegarde.
+4. Au prochain lancement volontaire de Revit, ouvrir **Compléments → Dreamsign MCP**, choisir le projet et configurer l’assistant (0.6). À partir de 0.8.0, le panneau installe le guide de l’assistant.
 
 Les autres comptes ayant leur propre version 0.5 doivent aussi retirer cette
 installation depuis leur session. L’administrateur n’efface pas leurs fichiers.
@@ -73,10 +73,10 @@ retirer uniquement son ancien manifeste C# reconnu avec la commande suivante,
 dans un terminal normal **sans exécution en tant qu’administrateur** :
 
 ```text
-"C:\Program Files\DreamsignRevitMCP\0.7.0\Dreamsign.Revit.Mcp.exe" migrate-user
+"C:\Program Files\DreamsignRevitMCP\0.8.0\Dreamsign.Revit.Mcp.exe" migrate-user
 ```
 
-Cette commande exige que le serveur et le manifeste communs soient complets et
+Cette commande exige que l’exécutable et le manifeste communs soient complets et
 cohérents. Elle refuse un manifeste étranger, sauvegarde le manifeste reconnu
 sous `backups/Dreamsign_MCP_*.addin` puis retire son seul fichier utilisateur.
 Elle est répétable, ne change aucun projet ni configuration cliente et ne ferme

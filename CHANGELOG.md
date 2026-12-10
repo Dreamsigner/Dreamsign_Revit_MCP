@@ -1,5 +1,23 @@
 # Historique des changements
 
+## 0.8.0 — non publiée
+
+### Retraits
+- Serveur MCP supprimé : commande `serve`, profils d’outils (`ASTRA_MCP_PROFILE`), commandes `catalog` et `connect`, commandes internes `setup-*` de l’ancien installateur par utilisateur, et dépendances ModelContextProtocol, Microsoft.Extensions.Hosting et Tomlyn. L’ancien code est archivé sous le tag `archive/mcp-server-0.7.0`.
+- Le complément ne garde que les opérations `get_active_document` et `run_script` ; les 23 autres outils (requêtes, lots, captures, flux, création de projet de test) sont retirés.
+- Le panneau Revit ne configure plus de client MCP. Les entrées `dreamsign_revit` écrites par les versions précédentes dans Codex, Claude Desktop ou Cursor ne sont pas retirées et doivent être supprimées à la main.
+
+### Changements
+- Sans argument, l’exécutable affiche l’aide.
+- Le panneau Revit installe le guide de l’assistant pour Claude Code et Codex.
+
+### Corrections
+- Le contrôle de version du complément compare à une version minimale (0.7.0) au lieu d’une liste figée ; le message `UPGRADE_REQUIRED` indique les versions requise et détectée.
+- Après l’analyse de la ligne de commande, tout échec, y compris inattendu, produit l’erreur JSON sur une ligne (`INVALID_ARGUMENTS`, `STATE_ERROR` ou `INTERNAL_ERROR`) au lieu d’une trace. Un dépassement de délai d’expression régulière lors de la validation devient une erreur d’argument.
+- Une commande lancée pendant une autre opération sur le même dossier d’état attend jusqu’à cinq secondes, puis échoue avec un message explicite.
+- `Thread.Sleep`, les boîtes de message WPF, Windows Forms et Visual Basic sont refusés à la compilation des scripts (`DS0001`).
+- Une tâche mise en file dans le complément expire au terme de l’attente de l’opération (110 s pour un script) au lieu de 25 s.
+
 ## 0.7.0 — 9 décembre 2026
 
 ### Ajouts

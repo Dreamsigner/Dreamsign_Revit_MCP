@@ -4,27 +4,45 @@
 
 Utiliser le [signalement privé GitHub](https://github.com/Dreamsigner/Dreamsign_Revit_MCP/security/advisories/new).
 Indiquer la version, le composant, un scénario reproductible et l’impact attendu.
-Ne pas joindre de modèle client, configuration d’assistant, chemin privé ou jeton
-sans les anonymiser. Ne pas publier un exploit dans une issue publique.
+Ne pas joindre de modèle client, chemin privé ou jeton sans les anonymiser.
+Ne pas publier un exploit dans une issue publique.
 
 ## Frontières de confiance
 
-Le serveur et Revit s’exécutent dans la session de l’utilisateur. Le pipe utilise
-`CurrentUserOnly` : il sépare les comptes Windows, mais ne constitue pas une
-sandbox entre applications du même compte. Utiliser uniquement des assistants
-et extensions de confiance. Le profil `inspection` est le point de départ
-pour les usages en lecture seule.
+Code Mode exécute du code C# arbitraire dans le processus Revit, avec les droits
+de l’utilisateur Windows. Il faut le traiter comme un accès complet à la session.
 
-Les arguments sont validés à l’entrée du serveur et du complément. Le ciblage
-compare titre et chemin complet ; les écritures demandent un jeton de document.
-Ces contrôles limitent les erreurs de cible et les requêtes mal formées. Ils
-ne garantissent pas la pertinence d’une opération demandée à l’assistant.
+- **Pipe local.** Le pipe `AstraRevitBridge-2027-PID` utilise `CurrentUserOnly` :
+  il sépare les comptes Windows, mais **tout processus exécuté sous le même compte
+  peut se connecter et faire exécuter un script** dans Revit, sans passer par
+  `Dreamsign.Revit.Mcp.exe` ni par l’assistant. Le complément n’authentifie pas
+  l’appelant. N’utiliser que des assistants, extensions et programmes de confiance
+  dans cette session.
+- **Mode lecture.** `run` sans option exécute le script dans un groupe de
+  transactions toujours annulé et refuse toute modification **du document cible**
+  (`WRITE_IN_READ_MODE`). Il n’isole rien d’autre : un script peut lire et écrire
+  des fichiers, accéder au réseau ou modifier un autre document ouvert. Une
+  modification d’un autre document n’est pas annulée ; elle est signalée par
+  `FOREIGN_DOCUMENT_CHANGED`.
+- **API refusées.** La liste `ScriptPolicy.DeniedSymbols` (dialogues, enregistrement,
+  ouverture ou fermeture de documents, `PostCommand`, `Process`, `Thread.Sleep`…)
+  est vérifiée à la compilation. Elle évite des erreurs courantes ; elle se
+  contourne par réflexion ou par des API équivalentes et n’est pas une sandbox.
+- **Délai coopératif.** La limite de 90 s est vérifiée par des appels insérés
+  dans les boucles, méthodes et lambdas du script. Un appel bloquant dans une API
+  .NET ou Revit n’est pas interrompu : Revit reste occupé et le client renvoie
+  `TIMEOUT_OUTCOME_UNKNOWN`. L’état du modèle doit alors être relu.
+- **Ciblage.** Le document est vérifié par titre et chemin complet ; les écritures
+  passent par un plan lié au hachage du script, au jeton, à la révision et à la
+  vue active. Ces contrôles limitent les erreurs de cible et les rejeux ; ils ne
+  garantissent pas la pertinence d’un script écrit par l’assistant. Relire le
+  résultat de `--preview` avant `--apply`.
 
 ## Données et installation
 
-Les configurations, rapports et autorisations de projet sont locaux et propres
-à chaque utilisateur. Ils peuvent contenir des noms et propriétés de modèles.
-Les configurations d’assistants sont sauvegardées avant modification.
+La cible autorisée, les journaux du complément et les sauvegardes sont locaux et
+propres à chaque utilisateur. Les journaux contiennent des noms d’opérations et
+des codes d’erreur, pas le texte des scripts ni leur sortie.
 
 L’installateur commun exige les droits administrateur ; l’utilisation habituelle
 ne doit pas les exiger. Les binaires distribués ne sont pas encore signés.

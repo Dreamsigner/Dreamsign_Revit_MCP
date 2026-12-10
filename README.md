@@ -3,65 +3,59 @@
 [![Tests](https://github.com/Dreamsigner/Dreamsign_Revit_MCP/actions/workflows/test.yml/badge.svg)](https://github.com/Dreamsigner/Dreamsign_Revit_MCP/actions/workflows/test.yml)
 [![Licence MIT](https://img.shields.io/badge/Licence-MIT-black.svg)](LICENSE)
 
-Serveur MCP local pour explorer et modifier un projet **Revit 2027 sur Windows**
-avec Codex, Claude Desktop, Cursor ou un autre assistant compatible MCP.
+Dreamsign Revit Code Mode permet à un assistant (Claude Code, Codex) de lire et
+de modifier un document **Revit 2027 sur Windows** en écrivant un court script C#.
+L’exécutable `Dreamsign.Revit.Mcp.exe` envoie le script au complément Revit, qui
+l’exécute sur le document autorisé et renvoie sa sortie sur une ligne JSON.
+Tout reste local à la session Windows.
 
-Le complément Revit permet de choisir explicitement le projet autorisé et de
-configurer l’assistant. Le serveur fournit les outils ; l’assistant interprète
-les demandes. La connexion reste locale.
+Depuis la version 0.8.0, le serveur MCP et ses outils ont été retirés : Code Mode
+est la seule interface. Le nom du produit, de l’exécutable et du panneau est
+conservé pour la compatibilité.
 
 ## Installation
 
-Les installateurs publiés sont disponibles dans les **[Releases](https://github.com/Dreamsigner/Dreamsign_Revit_MCP/releases)**.
-La [version stable 0.7.0](https://github.com/Dreamsigner/Dreamsign_Revit_MCP/releases/tag/v0.7.0)
-est disponible pour Revit 2027. Consulter les notes de la version téléchargée
-pour connaître son périmètre et son empreinte SHA-256.
-Aucune compilation n’est demandée aux utilisateurs.
+Les installateurs sont publiés dans les **[Releases](https://github.com/Dreamsigner/Dreamsign_Revit_MCP/releases)**.
+Consulter les notes de la version téléchargée pour son périmètre et son empreinte
+SHA-256. Aucune compilation n’est demandée aux utilisateurs.
 
-1. Lancer `Dreamsign_MCP_Setup_0.7.0.exe` avec l’autorisation administrateur.
+1. Lancer `Dreamsign_MCP_Setup_0.8.0.exe` avec l’autorisation administrateur.
 2. Ouvrir Revit 2027 dans la session habituelle, sans droits administrateur.
-3. Ouvrir un projet enregistré, puis **Compléments → Dreamsign MCP**.
-4. Cliquer sur **Utiliser ce projet**, choisir l’assistant et configurer la connexion.
-5. Fermer le panneau avec **Terminer**, puis recharger la connexion MCP dans l’assistant.
+3. Ouvrir un document enregistré, puis **Compléments → Dreamsign MCP**.
+4. Cliquer sur **Utiliser ce document**, puis sur **Installer le guide de l’assistant**.
+5. Fermer le panneau avec **Terminer** et ouvrir une nouvelle session de l’assistant.
 
 Le complément est chargé au lancement de Revit. Les binaires ne sont pas signés :
 une confirmation Windows ou Revit peut être nécessaire. Chaque utilisateur
 conserve ses propres paramètres. Pour migrer depuis 0.5 ou désinstaller,
 voir le [guide d’installation](docs/MACHINE-INSTALLATION.md).
 
-![Panneau Dreamsign MCP](docs/images/control-panel-0.6.png)
+![Panneau Dreamsign MCP](docs/images/control-panel.png)
 
-## Fonctions
+## Utilisation
 
-| Usage | Outils |
+Poser la question dans l’assistant, par exemple « Combien de murs par niveau ? ».
+L’assistant écrit un script et lance l’une des commandes suivantes :
+
+| Commande | Rôle |
 |---|---|
-| Inspection | Niveaux, recherche d’éléments, familles, types et propriétés |
-| Modélisation | Murs, portes, fenêtres, pièces, étiquettes, quadrillages et composants |
-| Automatisation | Allèges, repères, étiquetage et lots préparés |
-| Vérification | Prévisualisation, plans à usage unique et comparaison de captures |
+| `status` | Document cible, révision et jeton du document |
+| `run FICHIER.csx` | Exécute le script en lecture seule |
+| `run FICHIER.csx --preview` | Simule une écriture, l’annule et renvoie un `plan_id` |
+| `run FICHIER.csx --apply PLAN_ID` | Applique exactement le script prévisualisé |
+| `api [MOT]` | Signatures des aides disponibles dans les scripts |
+| `install-skill` | Installe ou met à jour le guide de l’assistant |
+| `configure`, `doctor`, `install`, `uninstall`, `migrate-user` | Ciblage, diagnostic et installation ; voir `help` |
 
-Exemples : « Liste les niveaux sans modifier le modèle » ou « Prépare le passage
-des allèges de ces fenêtres à 0,80 m ». Commencer par le mode **Lecture seule**.
-Les dimensions sont en mètres et les surfaces en m².
+Code Mode accepte les projets (`.rvt`), les familles (`.rfa`), les gabarits de
+projet (`.rte`) et de famille (`.rft`) enregistrés. Un document créé à partir
+d’un gabarit doit d’abord être enregistré. La procédure d’écriture est décrite
+dans le [guide de développement](docs/DEVELOPMENT.md#dreamsign-revit-code-mode).
 
-## Dreamsign Revit Code Mode
-
-Dans la 0.7.0, Dreamsign Revit Code Mode permet à l’assistant
-d’écrire un court script C#. Le complément l’exécute dans Revit sur le document
-autorisé et renvoie sa sortie. La commande `run` sans
-option fonctionne en **lecture seule**. Pour préparer et appliquer une écriture,
-voir le [guide de développement](docs/DEVELOPMENT.md#dreamsign-revit-code-mode).
-
-Code Mode accepte les projets (`.rvt`), les familles (`.rfa`),
-les gabarits de projet (`.rte`) et les gabarits de famille (`.rft`) ouverts
-directement dans Revit avec leur chemin de fichier. Dans le panneau Dreamsign MCP,
-cliquer sur **Utiliser ce document** pour autoriser le document actif. Si Revit crée
-un nouveau document à partir d’un gabarit, enregistrer d’abord ce document.
-
-Avec **Claude Code** ou **Codex**, installer le guide de l’assistant :
+Le guide de l’assistant peut aussi être installé en ligne de commande :
 
 ```powershell
-& "C:\Program Files\DreamsignRevitMCP\0.7.0\Dreamsign.Revit.Mcp.exe" install-skill
+& "C:\Program Files\DreamsignRevitMCP\0.8.0\Dreamsign.Revit.Mcp.exe" install-skill
 ```
 
 La commande écrit `dreamsign-revit-code-mode\SKILL.md` dans `%USERPROFILE%\.claude\skills`
@@ -69,33 +63,28 @@ La commande écrit `dreamsign-revit-code-mode\SKILL.md` dans `%USERPROFILE%\.cla
 (ou `%CODEX_HOME%\skills`). `--client Claude` ou `--client Codex` limite
 l’installation à un assistant ; `--skills-dir DOSSIER_ABSOLU` choisit un autre
 dossier pour cet assistant. Les exemples du guide utilisent le chemin complet de
-l’exécutable, sans modifier le `PATH`. Un guide différent déjà présent est
-sauvegardé en `SKILL.md.bak`. Relancer la commande après une mise à jour.
-
-Ensuite, poser simplement la question dans l’assistant, par exemple « Combien de
-murs par niveau ? ». L’assistant utilise `status`, `run FICHIER.csx` et
-`api [MOT]` ; chaque commande renvoie une ligne JSON.
+l’exécutable. Un guide différent déjà présent est sauvegardé en `SKILL.md.bak`.
+Relancer la commande après chaque mise à jour.
 
 ## Limites
 
-La cible est vérifiée par titre et chemin complet ; changer d’onglet ne change
-pas son autorisation. Après un délai dépassé, relire l’état du modèle avant toute
-nouvelle écriture : les opérations ne sont pas relancées automatiquement.
-Le panneau modal doit être fermé avant les appels MCP.
-
-Les autres versions de Revit et les modèles cloud ne sont pas validés.
-Le [rapport 0.6](docs/VALIDATION-0.6.md) distingue tests automatisés, essais réels
-et limites connues. Une reconstruction depuis une image nécessite une analyse
-préalable des dimensions, types et hôtes.
+- La cible est vérifiée par titre et chemin complet ; changer d’onglet ne change
+  pas son autorisation.
+- Après `TIMEOUT_OUTCOME_UNKNOWN` ou `ROLLBACK_FAILED`, relire l’état du modèle
+  avant toute nouvelle écriture : rien n’est relancé automatiquement.
+- Le panneau est modal : le fermer avant de lancer une commande.
+- Une seule opération à la fois par dossier d’état ; une seconde attend
+  quelques secondes puis échoue avec un message explicite.
+- Le refus de certaines API (dialogues, enregistrement, `Process`, `Thread.Sleep`…)
+  évite des erreurs, mais ne constitue pas une sandbox : voir [SECURITY.md](SECURITY.md).
+- Les autres versions de Revit et les modèles cloud ne sont pas validés.
 
 ## Développement
 
 Pour reprendre le projet, commencer par la [fiche de reprise](docs/PROJECT-STATUS.md).
-
 C#/.NET 10, WPF et installateur WiX/Burn. Lire [CONTRIBUTING.md](CONTRIBUTING.md)
 pour les commandes, [ARCHITECTURE.md](ARCHITECTURE.md) pour les composants et
 l’[index documentaire](docs/README.md) pour les guides spécialisés.
-Voir [SECURITY.md](SECURITY.md) pour le modèle de sécurité et les signalements.
 
 Code sous [licence MIT](LICENSE) ; [notices des dépendances](THIRD-PARTY-NOTICES.md).
 Projet indépendant, sans affiliation à Autodesk.
