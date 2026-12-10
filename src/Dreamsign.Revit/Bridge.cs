@@ -133,7 +133,8 @@ namespace AstraRevitBridge
         /// <summary>Raises the ExternalEvent for <paramref name="job"/> and waits for its result at most <paramref name="waitMs"/>.</summary>
         static async Task<JsonObject> RunOnRevitThread(Job job, int waitMs, CancellationToken ct)
         {
-            job.Expires = DateTime.UtcNow.AddSeconds(25);
+            // A job still queued when the wait ends is refused, so it can never run after the client was told TIMEOUT_OUTCOME_UNKNOWN.
+            job.Expires = DateTime.UtcNow.AddMilliseconds(waitMs);
             handler.Pending = job;
             var raised = evt.Raise();
             if (raised != ExternalEventRequest.Accepted && raised != ExternalEventRequest.Pending)
