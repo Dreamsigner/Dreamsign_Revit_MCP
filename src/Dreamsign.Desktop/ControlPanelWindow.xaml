@@ -53,27 +53,13 @@
     <Border Style="{StaticResource GroupSurface}">
      <StackPanel>
       <TextBlock Text="02  /  Votre assistant" FontSize="13" FontWeight="SemiBold"/>
-      <Grid Margin="0,16,0,20">
-       <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="16"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-       <StackPanel><Label Target="{Binding ElementName=ClientChoice}" Content="Assistant" Padding="0" Foreground="{StaticResource MutedInk}" FontSize="12"/>
-        <ComboBox x:Name="ClientChoice" SelectedIndex="0" AutomationProperties.Name="Assistant à configurer">
-         <ComboBoxItem Content="Codex"/><ComboBoxItem Content="Claude Desktop"/><ComboBoxItem Content="Cursor"/>
-        </ComboBox>
-       </StackPanel>
-       <StackPanel Grid.Column="2"><Label Target="{Binding ElementName=ProfileChoice}" Content="Utilisation" Padding="0" Foreground="{StaticResource MutedInk}" FontSize="12"/>
-        <ComboBox x:Name="ProfileChoice" SelectedIndex="2" AutomationProperties.Name="Mode d’utilisation">
-         <ComboBoxItem Content="Lecture seule"/><ComboBoxItem Content="Automatisation"/><ComboBoxItem Content="Modélisation"/>
-        </ComboBox>
-       </StackPanel>
-      </Grid>
-      <Button x:Name="ConnectButton" Content="Configurer la connexion" Click="ConnectClient" HorizontalAlignment="Left"/>
-      <TextBlock Text="Vos réglages sont sauvegardés avant chaque changement." Style="{StaticResource SecondaryText}" Margin="0,12,0,0"/>
+      <TextBlock Text="Installe le guide Dreamsign Revit Code Mode pour Claude Code et Codex." Style="{StaticResource SecondaryText}" TextWrapping="Wrap" Margin="0,16,0,20"/>
+      <Button x:Name="InstallSkillButton" Content="Installer le guide de l’assistant" Click="InstallSkill" HorizontalAlignment="Left"/>
+      <TextBlock Text="Une version différente du guide est sauvegardée avant son remplacement." Style="{StaticResource SecondaryText}" Margin="0,12,0,0"/>
      </StackPanel>
     </Border>
     <Expander x:Name="AdvancedSettings" Header="Configuration avancée" Margin="4,20,0,0" Foreground="{StaticResource MutedInk}" FontSize="12">
-     <StackPanel Margin="0,12,0,0"><TextBlock x:Name="StorageText" Style="{StaticResource SecondaryText}"/>
-      <Button Content="Copier la configuration pour un autre client" Click="CopyConfiguration" HorizontalAlignment="Left" Margin="0,12,0,0"/>
-     </StackPanel>
+     <TextBlock x:Name="StorageText" Style="{StaticResource SecondaryText}" Margin="0,12,0,0"/>
     </Expander>
    </StackPanel>
   </ScrollViewer>

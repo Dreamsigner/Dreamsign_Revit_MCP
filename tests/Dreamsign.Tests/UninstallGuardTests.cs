@@ -40,21 +40,10 @@ public sealed class UninstallGuardTests
                     Assert.Equal(2, window.SessionList.Items.Count);
                     var preview = Environment.GetEnvironmentVariable("DREAMSIGN_GUARD_PREVIEW");
                     if (!string.IsNullOrEmpty(preview))
-                    {
-                        var bitmap = new System.Windows.Media.Imaging.RenderTargetBitmap((int)window.ActualWidth, (int)window.ActualHeight, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
-                        bitmap.Render(window);
-                        var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
-                        encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bitmap));
-                        using var stream = File.Create(preview);
-                        encoder.Save(stream);
-                    }
+                        SavePreview(window, preview);
                     // Pump the dispatcher: session changes must be picked up by the actual timer.
                     snapshot = new SessionSnapshot(Array.Empty<string>());
-                    var frame = new DispatcherFrame();
-                    var stop = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
-                    stop.Tick += (_, _) => { stop.Stop(); frame.Continue = false; };
-                    stop.Start();
-                    Dispatcher.PushFrame(frame);
+                    PumpDispatcher(TimeSpan.FromMilliseconds(100));
                     Assert.True(window.ContinueButton.IsEnabled);
                     snapshot = new SessionSnapshot(new[] { "Revit reopened" });
                     window.ContinueButton.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
@@ -72,5 +61,24 @@ public sealed class UninstallGuardTests
         thread.Start();
         Assert.True(thread.Join(TimeSpan.FromSeconds(15)), "Guard window test timed out");
         Assert.Null(failure);
+    }
+
+    private static void SavePreview(Window window, string path)
+    {
+        var bitmap = new System.Windows.Media.Imaging.RenderTargetBitmap((int)window.ActualWidth, (int)window.ActualHeight, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
+        bitmap.Render(window);
+        var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
+        encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bitmap));
+        using var stream = File.Create(path);
+        encoder.Save(stream);
+    }
+
+    private static void PumpDispatcher(TimeSpan duration)
+    {
+        var frame = new DispatcherFrame();
+        var stop = new DispatcherTimer { Interval = duration };
+        stop.Tick += (_, _) => { stop.Stop(); frame.Continue = false; };
+        stop.Start();
+        Dispatcher.PushFrame(frame);
     }
 }

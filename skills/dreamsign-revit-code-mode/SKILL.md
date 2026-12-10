@@ -90,7 +90,7 @@ Write scripts must be self-contained. The compiler rejects `#load` and `#r`.
 - Rejected at compile time (`DS0001`): `TaskDialog`, `Document.Save/SaveAs/Close`,
   `SynchronizeWithCentral`, `ReloadLatest`, `UIDocument.SaveAndClose`,
   `OpenAndActivateDocument`, `OpenDocumentFile`, `PostCommand`, interactive picks and
-  placement, and `System.Diagnostics.Process`. This guardrail covers accidental calls.
+  placement, `System.Diagnostics.Process`, `Thread.Sleep` and message boxes. This guardrail covers accidental calls.
 
 ## Errors
 
@@ -106,6 +106,9 @@ Write scripts must be self-contained. The compiler rejects `#load` and `#r`.
 | `ROLLBACK_FAILED` | Outcome unknown (`open_transaction:true` if the script left one open). Run `status`, inspect, tell the owner. |
 | `TIMEOUT_OUTCOME_UNKNOWN` | Revit did not answer in time. Run `status` and re-read; never re-run a write. |
 | `TARGET_UNAVAILABLE`, `BRIDGE_UNAVAILABLE` | Check that the authorized document is active in Revit and the add-in is loaded. |
+| `UPGRADE_REQUIRED` | The loaded add-in is older than this executable supports. Ask the owner to update the installation and restart Revit. |
+| `STATE_ERROR` | Local state problem, or another Code Mode command is still running. Wait for it to finish, then retry once. |
+| `INVALID_ARGUMENTS` / `INTERNAL_ERROR` | Fix the command or script file; report `INTERNAL_ERROR` messages to the owner. |
 
 ## Example: walls per level
 

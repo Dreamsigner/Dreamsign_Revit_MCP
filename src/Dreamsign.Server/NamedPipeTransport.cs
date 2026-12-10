@@ -43,38 +43,14 @@ public sealed class NamedPipeTransport(TimeSpan? responseTimeout = null) : IBrid
         deadline.CancelAfter(responseTimeout ?? TimeSpan.FromSeconds(35));
         using var pipe = new NamedPipeClientStream(".", ToolCatalog.PipePrefix + target.Pid, PipeDirection.InOut, PipeOptions.Asynchronous);
         var writingStarted = false;
-        JsonObject Error(string code, string message)
-        {
-            var error = ToolCatalog.Error(code, message);
-            error["request_id"] = id;
-            return error;
-        }
+        JsonObject Error(string code, string message) => WithId(ToolCatalog.Error(code, message), id);
         try
         {
             await pipe.ConnectAsync(1500, deadline.Token);
             writingStarted = true;
             await pipe.WriteAsync(bytes, deadline.Token);
             await pipe.FlushAsync(deadline.Token);
-            using var buffer = new MemoryStream();
-            var chunk = new byte[4096];
-            while (true)
-            {
-                var count = await pipe.ReadAsync(chunk, deadline.Token);
-                if (count == 0)
-                    return Error("INCOMPLETE_RESPONSE", "Read state before retrying a write");
-                var end = Array.IndexOf(chunk, (byte)10, 0, count);
-                var length = end >= 0 ? end : count;
-                if (buffer.Length + length > ToolCatalog.ResponseBytes)
-                    return Error("RESPONSE_TOO_LARGE", "Read state before retrying a write");
-                buffer.Write(chunk, 0, length);
-                if (end < 0)
-                    continue;
-                var response = JsonNode.Parse(new UTF8Encoding(false, true).GetString(buffer.ToArray())) as JsonObject
-                    ?? throw new JsonException("Object response required");
-                if (response["request_id"]?.ToString() != id)
-                    return Error("PROTOCOL_ERROR", "Request identity mismatch; inspect state before retrying a write");
-                return response;
-            }
+            return await ReadResponseAsync(pipe, id, deadline.Token) ?? Error("PROTOCOL_ERROR", "Request identity mismatch; inspect state before retrying a write");
         }
         catch (Exception e) when (e is OperationCanceledException or TimeoutException or IOException or UnauthorizedAccessException)
         {
@@ -85,5 +61,34 @@ public sealed class NamedPipeTransport(TimeSpan? responseTimeout = null) : IBrid
         {
             return Error("PROTOCOL_ERROR", "Invalid bridge response; inspect state before retrying a write");
         }
+    }
+
+    /// <summary>Reads one response line; null when it answers another request. Truncated or oversized responses are errors.</summary>
+    private static async Task<JsonObject?> ReadResponseAsync(Stream pipe, string id, CancellationToken token)
+    {
+        using var buffer = new MemoryStream();
+        var chunk = new byte[4096];
+        while (true)
+        {
+            var count = await pipe.ReadAsync(chunk, token);
+            if (count == 0)
+                return WithId(ToolCatalog.Error("INCOMPLETE_RESPONSE", "Read state before retrying a write"), id);
+            var end = Array.IndexOf(chunk, (byte)10, 0, count);
+            var length = end >= 0 ? end : count;
+            if (buffer.Length + length > ToolCatalog.ResponseBytes)
+                return WithId(ToolCatalog.Error("RESPONSE_TOO_LARGE", "Read state before retrying a write"), id);
+            buffer.Write(chunk, 0, length);
+            if (end < 0)
+                continue;
+            var response = JsonNode.Parse(new UTF8Encoding(false, true).GetString(buffer.ToArray())) as JsonObject
+                ?? throw new JsonException("Object response required");
+            return response["request_id"]?.ToString() == id ? response : null;
+        }
+    }
+
+    private static JsonObject WithId(JsonObject error, string id)
+    {
+        error["request_id"] = id;
+        return error;
     }
 }

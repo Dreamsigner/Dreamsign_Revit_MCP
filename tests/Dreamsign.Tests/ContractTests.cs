@@ -7,50 +7,15 @@ namespace Dreamsign.Tests;
 public class ContractTests
 {
     [Fact]
-    public void DefaultCatalogRemainsAtLeastFortyPercentBelowOriginalFullCatalog()
-    {
-        var json = new JsonArray(ToolCatalog.ForProfile("workflow").Select(t => (JsonNode)t.ToJson()).ToArray()).ToJsonString();
-        Assert.True(System.Text.Encoding.UTF8.GetByteCount(json) < 31232 * .6);
-        Assert.Equal(23, ToolCatalog.Commands.Count);
-    }
-    [Theory]
-    [InlineData("inspection", 12)]
-    [InlineData("workflow", 18)]
-    [InlineData("modeling", 20)]
-    [InlineData("diagnostic", 13)]
-    [InlineData("full", 24)]
-    public void ProfilesPreservePublishedCapabilities(string profile, int count)
-        => Assert.Equal(count, ToolCatalog.ForProfile(profile).Count);
+    public void CatalogExposesOnlyTheCodeModeOperations()
+        => Assert.Equal(["get_active_document", "run_script"], ToolCatalog.Operations.Order(StringComparer.Ordinal));
 
     [Fact]
-    public void InspectionHasNoModelMutations()
-        => Assert.All(ToolCatalog.ForProfile("inspection"), t => Assert.True(t.ReadOnly));
-
-    [Theory]
-    [InlineData("apply_plan", "{\"plan_id\":\"p\"}")]
-    [InlineData("run_workflow", "{\"workflow\":\"remove_tags\",\"category\":\"DoorTags\"}")]
-    [InlineData("create_elements", "{\"document_token\":\"t\",\"spec\":[]}")]
-    [InlineData("query_elements", "{\"filter\":{\"limit\":10001}}")]
-    [InlineData("query_elements", "{\"filter\":{\"fields\":[\"password\"]}}")]
-    [InlineData("query_elements", "{\"filter\":{\"predicates\":[{\"field\":\"height_m\",\"op\":\"exec\",\"value\":1}]}}")]
-    [InlineData("modify_elements", "{\"document_token\":\"t\",\"ids\":[1],\"changes\":{}}")]
-    public void UnsafeArgumentsAreRejected(string name, string json)
-        => Assert.Throws<ArgumentException>(() => SchemaValidator.Validate(JsonNode.Parse(json), ToolCatalog.Get(name).Schema));
-
-    [Fact]
-    public void TypedFilterAndWindowModificationAreAccepted()
+    public void GetActiveDocumentAcceptsNoArguments()
     {
-        SchemaValidator.Validate(JsonNode.Parse("""{"filter":{"active_view":true,"family":"Window","box_min_m":[0,0,0],"box_max_m":[10,10,10],"predicates":[{"field":"height_m","op":"gt","value":2}]}}"""), ToolCatalog.Get("query_elements").Schema);
-        SchemaValidator.Validate(JsonNode.Parse("""{"document_token":"t","ids":[1],"changes":{"sill_m":0.8}}"""), ToolCatalog.Get("modify_elements").Schema);
-    }
-
-    [Fact]
-    public void RunScriptIsNeverExposedThroughMcpProfiles()
-    {
-        foreach (var p in new[] { "inspection", "workflow", "modeling", "diagnostic", "full" })
-            Assert.DoesNotContain(ToolCatalog.ForProfile(p), t => t.Name == "run_script");
-        Assert.Contains("run_script", ToolCatalog.Commands);
-        Assert.Contains("run_script", ToolCatalog.CodeModeOperations);
+        var schema = ToolCatalog.Get("get_active_document").Schema;
+        SchemaValidator.Validate(new JsonObject(), schema);
+        Assert.Throws<ArgumentException>(() => SchemaValidator.Validate(new JsonObject { ["document_token"] = "t" }, schema));
     }
 
     [Fact]
@@ -64,9 +29,26 @@ public class ContractTests
     }
 
     [Fact]
-    public void UnknownProfilesAndToolsFailClosed()
+    public void PatternTimeoutIsAnInvalidArgument()
     {
-        Assert.Throws<ArgumentException>(() => ToolCatalog.ForProfile("unknown"));
+        var schema = new JsonObject { ["type"] = "string", ["pattern"] = "^(a|aa|a?a)+$" };
+        var error = Assert.Throws<ArgumentException>(() => SchemaValidator.Validate(new string('a', 64) + "!", schema));
+        Assert.Contains("pattern evaluation timed out", error.Message);
+    }
+
+    [Fact]
+    public void ProductVersionIsConsistentAndAcceptedByTheBridgeCheck()
+    {
+        var props = System.Xml.Linq.XDocument.Load(Path.Combine(ArchitectureTests.RepositoryRoot(), "Directory.Build.props"));
+        Assert.Equal(ToolCatalog.Version, props.Descendants("Version").Single().Value);
+        Assert.Equal("0.8.0", ToolCatalog.Version);
+        Assert.True(Dreamsign.Server.BridgeRuntime.SupportsCodeMode(ToolCatalog.Version));
+        Assert.Contains(ToolCatalog.Version, Dreamsign.Server.Program.Help, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void UnknownToolsFailClosed()
+    {
         Assert.Throws<ArgumentException>(() => ToolCatalog.Get("execute_arbitrary_code"));
     }
 }

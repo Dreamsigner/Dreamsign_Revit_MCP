@@ -1,7 +1,6 @@
 using System.Text.Json.Nodes;
-using Dreamsign.Contracts;
 
-namespace Dreamsign.Server;
+namespace Dreamsign.Contracts;
 
 public enum SkillClient
 {
@@ -12,7 +11,7 @@ public enum SkillClient
 public static class SkillInstallation
 {
     public const string SkillName = "dreamsign-revit-code-mode";
-    private const string ResourceName = "Dreamsign.Server.dreamsign-revit-code-mode.SKILL.md";
+    private const string ResourceName = "Dreamsign.Contracts.dreamsign-revit-code-mode.SKILL.md";
     private const string BareExecutable = "`Dreamsign.Revit.Mcp.exe";
 
     /// <summary>Skill text as shipped in skills/, embedded at build time.</summary>

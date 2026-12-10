@@ -38,12 +38,69 @@ public sealed class StateStoreTests : IDisposable
     }
 
     [Fact]
-    public void ASecondProcessLeaseIsRefusedUntilRelease()
+    public void ASecondLeaseWaitsBrieflyThenReportsTheOperationInProgress()
     {
         var store = new StateStore(directory);
+        var watch = System.Diagnostics.Stopwatch.StartNew();
         using (store.AcquireLease())
-            Assert.Throws<IOException>(() => store.AcquireLease());
+        {
+            var error = Assert.Throws<InvalidOperationException>(() => store.AcquireLease(TimeSpan.FromMilliseconds(300)));
+            Assert.Equal(StateStore.OperationInProgressMessage, error.Message);
+        }
+        Assert.True(watch.Elapsed >= TimeSpan.FromMilliseconds(300));
         using var next = store.AcquireLease();
         Assert.True(next.CanWrite);
+    }
+
+    [Fact]
+    public async Task ALeaseReleasedDuringTheWaitIsAcquired()
+    {
+        var store = new StateStore(directory);
+        var first = store.AcquireLease();
+        var release = Task.Delay(200).ContinueWith(_ => first.Dispose());
+        using var next = store.AcquireLease(TimeSpan.FromSeconds(10));
+        await release;
+        Assert.True(next.CanWrite);
+    }
+
+    [Fact]
+    public void TheDefaultLeaseWaitIsAFewSeconds()
+        => Assert.InRange(StateStore.LeaseWait, TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(10));
+
+    [Theory]
+    [InlineData(".rvt")]
+    [InlineData(".RFA")]
+    [InlineData(".rte")]
+    [InlineData(".rft")]
+    public void ExistingNativeRevitDocumentCanBeSelected(string extension)
+    {
+        Directory.CreateDirectory(directory);
+        var path = Path.Combine(directory, "Dreamsign_MCP_Document" + extension);
+        File.WriteAllText(path, "");
+        var store = new StateStore(directory);
+
+        var selected = store.SelectDocument("Dreamsign_MCP_Document", path, 7);
+
+        Assert.Equal(new BridgeTarget("Dreamsign_MCP_Document", path, 7), selected);
+        Assert.Equal(selected, store.Target);
+    }
+
+    [Fact]
+    public void UnsavedMissingAndNonNativeDocumentsCannotReplaceTheTarget()
+    {
+        Directory.CreateDirectory(directory);
+        var project = Path.Combine(directory, "Dreamsign_MCP_Project.rvt");
+        var imported = Path.Combine(directory, "Dreamsign_MCP_Reference.ifc");
+        File.WriteAllText(project, "");
+        File.WriteAllText(imported, "");
+        var store = new StateStore(directory);
+        var current = store.SelectDocument("Dreamsign_MCP_Project", project);
+
+        Assert.Throws<ArgumentException>(() => store.SelectDocument("New Family", ""));
+        Assert.Throws<ArgumentException>(() => store.SelectDocument("Missing Family", Path.Combine(directory, "missing.rfa")));
+        Assert.Throws<ArgumentException>(() => store.SelectDocument("Relative Family", "family.rfa"));
+        Assert.Throws<ArgumentException>(() => store.SelectDocument("IFC", imported));
+        Assert.Equal(current, store.Target);
+        Assert.Empty(Directory.EnumerateFiles(directory, "project-state.before-*.json"));
     }
 }

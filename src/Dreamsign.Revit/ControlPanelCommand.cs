@@ -42,12 +42,15 @@ namespace AstraRevitBridge
                         throw new ArgumentException("Ouvrez un document Revit.");
                     new StateStore(directory).SelectDocument(document.Title, document.PathName, Environment.ProcessId);
                 }
-                void Connect(DesktopClient client, string profile)
+                void InstallSkill()
                 {
                     var executable = LocalSettings.InstalledServer(directory) ?? throw new InvalidOperationException("Relancez l’installateur pour installer le serveur.");
-                    ClientIntegration.Configure(client, ClientIntegration.ConfigurationPath(client), executable, directory, profile);
+                    var result = SkillInstallation.Run(null, null, executable, Environment.GetEnvironmentVariable,
+                        Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
+                    if (result["success"]?.GetValue<bool>() != true)
+                        throw new InvalidOperationException(result["message"]?.GetValue<string>() ?? "Installation du guide impossible.");
                 }
-                var window = new ControlPanelWindow(Read, Select, Connect);
+                var window = new ControlPanelWindow(Read, Select, InstallSkill);
                 new WindowInteropHelper(window).Owner = ui.MainWindowHandle;
                 window.ShowDialog();
                 return Result.Succeeded;

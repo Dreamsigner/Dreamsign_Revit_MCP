@@ -62,8 +62,11 @@ public sealed class InstallationTests : IDisposable
 
     [Theory]
     [InlineData("--unknown")]
-    [InlineData("serve", "--profile", "missing")]
-    [InlineData("serve", "--profile", "inspection", "--profile", "full")]
+    [InlineData("--data-dir", "data")]
+    [InlineData("serve")]
+    [InlineData("connect", "--client", "Codex")]
+    [InlineData("catalog")]
+    [InlineData("status", "--profile", "full")]
     [InlineData("configure", "--path")]
     public void InvalidCliOptionsAreRejected(params string[] args) => Assert.Throws<ArgumentException>(() => CommandOptions.Parse(args));
 }

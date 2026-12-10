@@ -22,7 +22,7 @@ public sealed class CodeModeCommandTests : IDisposable
     {
         var store = new StateStore(Path.Combine(directory, "data"));
         store.Configure(Target);
-        return new BridgeRuntime(store, transport, ToolCatalog.CodeModeOperations);
+        return new BridgeRuntime(store, transport);
     }
 
     private static FakeTransport Bridge(Func<string, JsonObject, JsonObject> reply) => new((op, a, t) => Task.FromResult(op == "get_active_document"
@@ -52,9 +52,9 @@ public sealed class CodeModeCommandTests : IDisposable
 
         var activePath = path;
         var transport = new FakeTransport((op, a, target) => Task.FromResult(op == "get_active_document"
-            ? new JsonObject { ["success"] = true, ["document"] = title, ["path"] = activePath, ["pid"] = 7 }
+            ? new JsonObject { ["success"] = true, ["document"] = title, ["path"] = activePath, ["pid"] = 7, ["bridge_version"] = ToolCatalog.Version }
             : new JsonObject { ["success"] = true }), [7]);
-        var runtime = new BridgeRuntime(store, transport, ToolCatalog.CodeModeOperations);
+        var runtime = new BridgeRuntime(store, transport);
         var script = Script("inspect.csx", "return Doc.Title;");
 
         var (_, exitCode) = await CodeModeCommands.RunAsync(script, 8000, runtime, CancellationToken.None);
@@ -67,6 +67,27 @@ public sealed class CodeModeCommandTests : IDisposable
         Assert.Equal(1, wrongDocumentExitCode);
         Assert.Equal("TARGET_UNAVAILABLE", wrongDocument["code"]!.GetValue<string>());
         Assert.Single(transport.Calls, c => c.Operation == "run_script");
+    }
+
+    [Fact]
+    public async Task CommandFailuresAreReturnedAsJsonErrors()
+    {
+        var data = Path.Combine(directory, "unconfigured");
+        var status = CommandOptions.Parse(["status", "--data-dir", data]);
+
+        var missing = await Commands.ExecuteAsync(status, new StateStore(data));
+        Assert.Equal("STATE_ERROR", missing["code"]!.GetValue<string>());
+
+        Directory.CreateDirectory(data);
+        File.WriteAllText(Path.Combine(data, "project-state.json"), "{}");
+        var corrupt = await Commands.ExecuteAsync(status, new StateStore(data));
+        Assert.False(corrupt["success"]!.GetValue<bool>());
+        Assert.Equal("INTERNAL_ERROR", corrupt["code"]!.GetValue<string>());
+        Assert.StartsWith(nameof(NullReferenceException), corrupt["message"]!.GetValue<string>());
+
+        var run = CommandOptions.Parse(["run", Script("corrupt.csx", "return 1;"), "--data-dir", data]);
+        var script = await Commands.ExecuteAsync(run, new StateStore(data));
+        Assert.Equal("INTERNAL_ERROR", script["code"]!.GetValue<string>());
     }
 
     [Fact]

@@ -46,10 +46,17 @@ public static class CodeModeCommands
                 throw new ArgumentException($"Script too large once encoded ({encoded} bytes > {ToolCatalog.RequestBytes})");
             result = await runtime.HandleAsync("run_script", arguments, ct);
         }
-        catch (ArgumentException e) { result = ToolCatalog.Error("INVALID_ARGUMENTS", e.Message); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or JsonException) { result = ToolCatalog.Error("STATE_ERROR", e.Message); }
+        catch (Exception e) { result = ErrorFor(e); }
         return (result, ExitCode(result));
     }
+
+    /// <summary>The JSON error of a failed command: invalid arguments, local state or bridge failure, or an unexpected error.</summary>
+    public static JsonObject ErrorFor(Exception e) => e switch
+    {
+        ArgumentException => ToolCatalog.Error("INVALID_ARGUMENTS", e.Message),
+        IOException or UnauthorizedAccessException or InvalidOperationException or JsonException or System.Xml.XmlException => ToolCatalog.Error("STATE_ERROR", e.Message),
+        _ => ToolCatalog.Error("INTERNAL_ERROR", e.GetType().Name + ": " + e.Message)
+    };
 
     public static async Task<JsonObject> StatusAsync(BridgeRuntime runtime, CancellationToken ct)
     {

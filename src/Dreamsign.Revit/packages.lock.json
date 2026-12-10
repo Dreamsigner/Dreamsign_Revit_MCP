@@ -44,21 +44,13 @@
           "Microsoft.CodeAnalysis.Common": "[5.12.0]"
         }
       },
-      "Tomlyn": {
-        "type": "Transitive",
-        "resolved": "0.19.0",
-        "contentHash": "GlI2o8R8jbZIaE+YX6uA/VoAOH7zIxYeqxDm7jHW2hqUhuB+q19oKold35FkMuv8IZDoCqsTMolaBv2eBLBmrQ=="
-      },
       "dreamsign.contracts": {
-        "type": "Project",
-        "dependencies": {
-          "Tomlyn": "[0.19.0, )"
-        }
+        "type": "Project"
       },
       "dreamsign.desktop": {
         "type": "Project",
         "dependencies": {
-          "Dreamsign.Contracts": "[0.6.0, )"
+          "Dreamsign.Contracts": "[0.7.0, )"
         }
       },
       "dreamsign.scripting": {

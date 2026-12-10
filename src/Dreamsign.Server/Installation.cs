@@ -16,7 +16,7 @@ public static class Installation
     public static IReadOnlyList<string> AddinFiles
     {
         get;
-    } = ["Dreamsign.Revit.dll", "Dreamsign.Contracts.dll", "Dreamsign.Desktop.dll", "Tomlyn.dll",
+    } = ["Dreamsign.Revit.dll", "Dreamsign.Contracts.dll", "Dreamsign.Desktop.dll",
         "Dreamsign.Scripting.dll", "Microsoft.CodeAnalysis.dll", "Microsoft.CodeAnalysis.CSharp.dll", "Microsoft.CodeAnalysis.Scripting.dll", "Microsoft.CodeAnalysis.CSharp.Scripting.dll"];
 
     public static JsonObject Install(string pluginDirectory, string manifestDirectory, string dataDirectory, bool replaceExisting = false)
