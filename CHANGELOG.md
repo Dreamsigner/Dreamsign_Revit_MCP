@@ -1,6 +1,6 @@
 # Historique des changements
 
-## 0.8.0 — non publiée
+## 0.8.0 — 10 décembre 2026
 
 ### Retraits
 - Serveur MCP supprimé : commande `serve`, profils d’outils (`ASTRA_MCP_PROFILE`), commandes `catalog` et `connect`, commandes internes `setup-*` de l’ancien installateur par utilisateur, et dépendances ModelContextProtocol, Microsoft.Extensions.Hosting et Tomlyn. L’ancien code est archivé sous le tag `archive/mcp-server-0.7.0`.
