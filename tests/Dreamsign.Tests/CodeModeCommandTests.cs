@@ -22,7 +22,7 @@ public sealed class CodeModeCommandTests : IDisposable
     {
         var store = new StateStore(Path.Combine(directory, "data"));
         store.Configure(Target);
-        return new BridgeRuntime(store, transport, ToolCatalog.CodeModeOperations);
+        return new BridgeRuntime(store, transport);
     }
 
     private static FakeTransport Bridge(Func<string, JsonObject, JsonObject> reply) => new((op, a, t) => Task.FromResult(op == "get_active_document"
@@ -54,7 +54,7 @@ public sealed class CodeModeCommandTests : IDisposable
         var transport = new FakeTransport((op, a, target) => Task.FromResult(op == "get_active_document"
             ? new JsonObject { ["success"] = true, ["document"] = title, ["path"] = activePath, ["pid"] = 7 }
             : new JsonObject { ["success"] = true }), [7]);
-        var runtime = new BridgeRuntime(store, transport, ToolCatalog.CodeModeOperations);
+        var runtime = new BridgeRuntime(store, transport);
         var script = Script("inspect.csx", "return Doc.Title;");
 
         var (_, exitCode) = await CodeModeCommands.RunAsync(script, 8000, runtime, CancellationToken.None);

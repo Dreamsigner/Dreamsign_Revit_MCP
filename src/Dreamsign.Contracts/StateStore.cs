@@ -78,34 +78,4 @@ public sealed class StateStore(string directory)
         }
         finally { if (File.Exists(temp)) File.Delete(temp); }
     }
-    public string Record(string operation, JsonObject result)
-    {
-        var id = Guid.TryParse(result["request_id"]?.ToString(), out var parsed) ? parsed : Guid.NewGuid();
-        var reports = Path.Combine(DirectoryPath, "reports");
-        Directory.CreateDirectory(reports);
-        var path = Path.Combine(reports, id.ToString("D") + ".json");
-        File.WriteAllText(path, new JsonObject { ["utc"] = DateTime.UtcNow.ToString("o"), ["operation"] = operation, ["result"] = result.DeepClone() }.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
-        var state = Read();
-        state["last_operation"] = new JsonObject { ["utc"] = DateTime.UtcNow.ToString("o"), ["operation"] = operation, ["success"] = result["success"]?.DeepClone(), ["request_id"] = result["request_id"]?.DeepClone(), ["detail_report"] = path };
-        var mapping = state["mapping"]?.AsObject() ?? new JsonObject();
-        if (state["mapping"] is null)
-            state["mapping"] = mapping;
-        if (result["rolled_back"]?.GetValue<bool>() != true && result["status"]?.ToString() != "preview")
-        {
-            foreach (var row in result["results"]?.AsArray() ?? [])
-            {
-                if (row?["success"]?.GetValue<bool>() != true)
-                    continue;
-                if (row["source_id"] is JsonNode source && row["unique_id"] is JsonNode uid)
-                    mapping[source.ToString()] = new JsonObject { ["unique_id"] = uid.DeepClone(), ["kind"] = row["class"]?.DeepClone() };
-                if (row["status"]?.ToString() == "deleted")
-                    foreach (var key in mapping.Where(p => p.Value?["unique_id"]?.ToString() == row["identifier"]?.ToString()).Select(p => p.Key).ToArray())
-                        mapping.Remove(key);
-            }
-            if (result["success"]?.GetValue<bool>() == true && operation == "run_workflow")
-                state["mapping_status"] = "refresh_required_after_category_delete";
-        }
-        Save(state);
-        return path;
-    }
 }

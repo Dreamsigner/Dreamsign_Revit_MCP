@@ -24,11 +24,11 @@ public static class Commands
                     result = ToolCatalog.Error("INVALID_ARGUMENTS", e.Message);
                     break;
                 }
-                var codeMode = new BridgeRuntime(store, new NamedPipeTransport(CodeModeCommands.ClientTimeout), ToolCatalog.CodeModeOperations);
+                var codeMode = new BridgeRuntime(store, new NamedPipeTransport(CodeModeCommands.ClientTimeout));
                 result = (await CodeModeCommands.RunAsync(options.Require("file"), maxOutput, options.Values.ContainsKey("preview") ? "preview" : options.Values.ContainsKey("apply") ? "apply" : "read", options.Values.GetValueOrDefault("apply"), codeMode, CancellationToken.None)).Result;
                 break;
             case "status":
-                result = await CodeModeCommands.StatusAsync(new BridgeRuntime(store, new NamedPipeTransport(), ToolCatalog.CodeModeOperations), CancellationToken.None);
+                result = await CodeModeCommands.StatusAsync(new BridgeRuntime(store, new NamedPipeTransport()), CancellationToken.None);
                 singleLine = true;
                 break;
             case "api":
@@ -56,7 +56,7 @@ public static class Commands
                 result = new JsonObject { ["success"] = true, ["state_file"] = store.StatePath, ["target"] = target.ToJson() };
                 break;
             case "doctor":
-                result = await new BridgeRuntime(store, new NamedPipeTransport(), ToolCatalog.CodeModeOperations).HandleAsync("get_active_document", new());
+                result = await new BridgeRuntime(store, new NamedPipeTransport()).HandleAsync("get_active_document", new());
                 break;
             case "install":
                 result = Installation.Install(options.Values.GetValueOrDefault("plugin-dir") ?? Path.Combine(AppContext.BaseDirectory, "addin"),

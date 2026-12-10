@@ -6,29 +6,16 @@ namespace Dreamsign.Tests;
 
 public class ContractTests
 {
-    [Theory]
-    [InlineData("apply_plan", "{\"plan_id\":\"p\"}")]
-    [InlineData("run_workflow", "{\"workflow\":\"remove_tags\",\"category\":\"DoorTags\"}")]
-    [InlineData("create_elements", "{\"document_token\":\"t\",\"spec\":[]}")]
-    [InlineData("query_elements", "{\"filter\":{\"limit\":10001}}")]
-    [InlineData("query_elements", "{\"filter\":{\"fields\":[\"password\"]}}")]
-    [InlineData("query_elements", "{\"filter\":{\"predicates\":[{\"field\":\"height_m\",\"op\":\"exec\",\"value\":1}]}}")]
-    [InlineData("modify_elements", "{\"document_token\":\"t\",\"ids\":[1],\"changes\":{}}")]
-    public void UnsafeArgumentsAreRejected(string name, string json)
-        => Assert.Throws<ArgumentException>(() => SchemaValidator.Validate(JsonNode.Parse(json), ToolCatalog.Get(name).Schema));
+    [Fact]
+    public void CatalogExposesOnlyTheCodeModeOperations()
+        => Assert.Equal(["get_active_document", "run_script"], ToolCatalog.Operations.Order(StringComparer.Ordinal));
 
     [Fact]
-    public void TypedFilterAndWindowModificationAreAccepted()
+    public void GetActiveDocumentAcceptsNoArguments()
     {
-        SchemaValidator.Validate(JsonNode.Parse("""{"filter":{"active_view":true,"family":"Window","box_min_m":[0,0,0],"box_max_m":[10,10,10],"predicates":[{"field":"height_m","op":"gt","value":2}]}}"""), ToolCatalog.Get("query_elements").Schema);
-        SchemaValidator.Validate(JsonNode.Parse("""{"document_token":"t","ids":[1],"changes":{"sill_m":0.8}}"""), ToolCatalog.Get("modify_elements").Schema);
-    }
-
-    [Fact]
-    public void RunScriptIsAvailableToCodeMode()
-    {
-        Assert.Contains("run_script", ToolCatalog.Commands);
-        Assert.Contains("run_script", ToolCatalog.CodeModeOperations);
+        var schema = ToolCatalog.Get("get_active_document").Schema;
+        SchemaValidator.Validate(new JsonObject(), schema);
+        Assert.Throws<ArgumentException>(() => SchemaValidator.Validate(new JsonObject { ["document_token"] = "t" }, schema));
     }
 
     [Fact]
