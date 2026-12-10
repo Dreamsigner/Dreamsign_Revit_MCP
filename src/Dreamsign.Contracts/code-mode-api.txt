@@ -1,6 +1,9 @@
 Document Doc
 UIDocument UiDoc
 ScriptOutput Out
+IReadOnlyList<Document> Docs
+Document DocByTitle(string title)
+Document Open(string path)
 double M(double meters)
 double ToM(double internalLength)
 double ToM2(double internalArea)

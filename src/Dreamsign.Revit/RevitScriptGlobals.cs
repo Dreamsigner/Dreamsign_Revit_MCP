@@ -14,12 +14,14 @@ namespace AstraRevitBridge
         private const int DeadlineCheckInterval = 256;
 
         private readonly Func<string, string, CurveLoop, FamilyInstance> createMassSurface;
+        private readonly ScriptDocumentScope documents;
 
-        internal RevitScriptGlobals(UIDocument uiDoc, ScriptOutput output, Func<string, string, CurveLoop, FamilyInstance> createMassSurface)
+        internal RevitScriptGlobals(UIDocument uiDoc, ScriptOutput output, ScriptDocumentScope documents, Func<string, string, CurveLoop, FamilyInstance> createMassSurface)
         {
             UiDoc = uiDoc;
             Doc = uiDoc.Document;
             Out = output;
+            this.documents = documents;
             this.createMassSurface = createMassSurface;
         }
 
@@ -34,6 +36,32 @@ namespace AstraRevitBridge
         public ScriptOutput Out
         {
             get;
+        }
+
+        /// <summary>Documents open in the Revit session, including <see cref="Doc"/> and those opened by <see cref="Open"/>; linked models excluded.</summary>
+        public IReadOnlyList<Document> Docs
+        {
+            get
+            {
+                CheckDeadline();
+                return documents.All();
+            }
+        }
+
+        /// <summary>The open document with exactly this title; throws when none or several match.</summary>
+        public Document DocByTitle(string title)
+        {
+            CheckDeadline();
+            return documents.ByTitle(title);
+        }
+
+        /// <summary>The open document with this .rvt/.rfa path, or the file opened in the background and closed without saving when the script ends.</summary>
+        public Document Open(string path)
+        {
+            CheckDeadline();
+            var document = documents.Open(path);
+            CheckDeadline();
+            return document;
         }
 
         public double M(double meters)

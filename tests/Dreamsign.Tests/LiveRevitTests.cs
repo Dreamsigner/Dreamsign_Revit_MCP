@@ -105,6 +105,70 @@ public sealed class LiveRevitTests
         }
     }
 
+    [LiveRevitFact]
+    public async Task CodeModeReadsEveryOpenDocumentOfTheSession()
+    {
+        var runtime = TestRuntime();
+        var status = await CodeModeCommands.StatusAsync(runtime, CancellationToken.None);
+        Assert.True(status["success"]?.GetValue<bool>(), status.ToJsonString());
+        var listed = status["documents"]!.AsArray();
+        Assert.Single(listed, d => d!["active"]!.GetValue<bool>() && d["title"]!.GetValue<string>() == runtime.Target.Document);
+
+        var read = await RunScript(runtime, """
+            foreach (var d in Docs)
+                Out.Row(d.Title, d.Equals(Doc), new FilteredElementCollector(d).WhereElementIsNotElementType().GetElementCount() > 0);
+            return DocByTitle(Doc.Title).Equals(Doc) ? Docs.Count : -1;
+            """, "read");
+        Assert.True(read["success"]?.GetValue<bool>(), read.ToJsonString());
+        Assert.Equal(listed.Count, read["return"]!.GetValue<int>());
+    }
+
+    /// <summary>DREAMSIGN_REVIT_OPEN_FILE: a saved Dreamsign_MCP_*.rvt that is not open in Revit.</summary>
+    [LiveRevitFact("DREAMSIGN_REVIT_OPEN_FILE")]
+    public async Task CodeModeOpensAFileReadsItAndClosesItWithoutSaving()
+    {
+        var file = Environment.GetEnvironmentVariable("DREAMSIGN_REVIT_OPEN_FILE")!;
+        Assert.StartsWith(ToolCatalog.TestProjectPrefix, Path.GetFileNameWithoutExtension(file));
+        var runtime = TestRuntime();
+        var path = JsonSerializer.Serialize(file);
+        Assert.False(await IsOpen(runtime, path), "Close the test file in Revit first");
+
+        var read = await RunScript(runtime, $$"""
+            var d = Open({{path}});
+            return new FilteredElementCollector(d).WhereElementIsNotElementType().GetElementCount();
+            """, "read");
+        Assert.True(read["success"]?.GetValue<bool>(), read.ToJsonString());
+        Assert.True(read["return"]!.GetValue<int>() > 0);
+        Assert.False(await IsOpen(runtime, path));
+
+        var write = await RunScript(runtime, $$"""
+            var d = Open({{path}});
+            using var tx = new Transaction(d, "Dreamsign Code Mode test");
+            if (tx.Start() != TransactionStatus.Started)
+                throw new InvalidOperationException("Could not start transaction");
+            Level.Create(d, M(321.123));
+            tx.Commit();
+            """, "read");
+        Assert.Equal("WRITE_IN_READ_MODE", write["code"]?.GetValue<string>());
+        Assert.False(await IsOpen(runtime, path));
+    }
+
+    private static BridgeRuntime TestRuntime()
+    {
+        var data = Environment.GetEnvironmentVariable("DREAMSIGN_REVIT_TEST_DATA_DIR")
+            ?? throw new InvalidOperationException("DREAMSIGN_REVIT_TEST_DATA_DIR must point to a configured test target");
+        var store = new StateStore(data);
+        Assert.StartsWith(ToolCatalog.TestProjectPrefix, store.Target.Document);
+        return new BridgeRuntime(store, new NamedPipeTransport(CodeModeCommands.ClientTimeout));
+    }
+
+    private static async Task<bool> IsOpen(BridgeRuntime runtime, string serializedPath)
+    {
+        var found = await RunScript(runtime, $$"""return Docs.Any(d => string.Equals(d.PathName, {{serializedPath}}, StringComparison.OrdinalIgnoreCase));""", "read");
+        Assert.True(found["success"]?.GetValue<bool>(), found.ToJsonString());
+        return found["return"]!.GetValue<bool>();
+    }
+
     private static string InTransaction(string body) => $$"""
         using var tx = new Transaction(Doc, "Dreamsign Code Mode test");
         if (tx.Start() != TransactionStatus.Started)

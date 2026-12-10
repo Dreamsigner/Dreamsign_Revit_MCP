@@ -235,6 +235,13 @@ namespace AstraRevitBridge
             string key = Key(d);
             revisions[key] = Revision(d) + 1;
         }
+        /// <summary>Adds the bounded list of documents open in the session, linked models excluded.</summary>
+        static JsonObject WithOpenDocuments(UIApplication ui, Document active, JsonObject result)
+        {
+            OpenDocuments.AddTo(result, ScriptDocumentScope.Session(ui.Application)
+                .Select(x => new OpenDocument(x.Title, x.PathName, x.Equals(active), x.IsFamilyDocument)));
+            return result;
+        }
         static JsonObject Dispatch(UIApplication ui, JsonObject req, object script)
         {
             string op = Str(req, "operation");
@@ -247,7 +254,7 @@ namespace AstraRevitBridge
                 !string.Equals(Path.GetFullPath(d.PathName), Path.GetFullPath(expectedPath), StringComparison.OrdinalIgnoreCase)))
                 throw new InvalidOperationException("WRONG_DOCUMENT_PATH: no action executed");
             if (op == "get_active_document")
-                return new JsonObject { ["success"] = true, ["document"] = d.Title, ["path"] = d.PathName, ["pid"] = Environment.ProcessId, ["bridge_version"] = ToolCatalog.Version, ["revision"] = Revision(d), ["document_token"] = Token(d), ["revit_version"] = ui.Application.VersionNumber, ["read_only"] = d.IsReadOnly, ["is_family"] = d.IsFamilyDocument, ["ui_available"] = App.PanelRegistered };
+                return WithOpenDocuments(ui, d, new JsonObject { ["success"] = true, ["document"] = d.Title, ["path"] = d.PathName, ["pid"] = Environment.ProcessId, ["bridge_version"] = ToolCatalog.Version, ["revision"] = Revision(d), ["document_token"] = Token(d), ["revit_version"] = ui.Application.VersionNumber, ["read_only"] = d.IsReadOnly, ["is_family"] = d.IsFamilyDocument, ["ui_available"] = App.PanelRegistered });
             if (op == "run_script")
             {
                 if (Str(a, "mode") != "read" && expectedPath == "")

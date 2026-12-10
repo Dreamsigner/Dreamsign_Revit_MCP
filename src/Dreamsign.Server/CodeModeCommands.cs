@@ -7,7 +7,7 @@ namespace Dreamsign.Server;
 /// <summary>Command-line entry points of Dreamsign Revit Code Mode: run a script, report status, list helpers.</summary>
 public static class CodeModeCommands
 {
-    private static readonly string[] StatusFields = ["success", "document", "path", "revision", "document_token", "bridge_version"];
+    private static readonly string[] StatusFields = ["success", "document", "path", "revision", "document_token", "bridge_version", "documents", "documents_truncated"];
     private static readonly Lazy<string[]> ApiLines = new(LoadApi);
 
     /// <summary>Pipe client timeout for run: longer than the add-in's compile budget, wait and pipe margin.</summary>

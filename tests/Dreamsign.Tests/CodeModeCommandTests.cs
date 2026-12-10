@@ -212,6 +212,41 @@ public sealed class CodeModeCommandTests : IDisposable
     }
 
     [Fact]
+    public async Task StatusListsTheOpenDocumentsOfTheSession()
+    {
+        var documents = new JsonArray(
+            new JsonObject { ["title"] = Target.Document, ["path"] = Target.Path, ["active"] = true, ["is_family"] = false },
+            new JsonObject { ["title"] = "Door", ["path"] = @"C:\Families\Door.rfa", ["active"] = false, ["is_family"] = true });
+        var fake = new FakeTransport((op, a, t) => Task.FromResult(new JsonObject
+        {
+            ["success"] = true,
+            ["document"] = Target.Document,
+            ["path"] = Target.Path,
+            ["bridge_version"] = ToolCatalog.Version,
+            ["revision"] = 3,
+            ["document_token"] = "tok",
+            ["documents"] = documents.DeepClone(),
+            ["documents_truncated"] = false
+        }), [7]);
+
+        var status = await CodeModeCommands.StatusAsync(Runtime(fake), CancellationToken.None);
+
+        Assert.Equal(documents.ToJsonString(), status["documents"]!.ToJsonString());
+        Assert.False(status["documents_truncated"]!.GetValue<bool>());
+        Assert.DoesNotContain('\n', CodeModeCommands.ToLine(status));
+    }
+
+    [Fact]
+    public void ApiListsTheMultiDocumentHelpers()
+    {
+        var all = CodeModeCommands.Api(null).Split('\n');
+
+        Assert.Contains("IReadOnlyList<Document> Docs", all);
+        Assert.Contains("Document DocByTitle(string title)", all);
+        Assert.Contains("Document Open(string path)", all);
+    }
+
+    [Fact]
     public void ApiFiltersHelperSignatures()
     {
         var all = CodeModeCommands.Api(null).Split('\n');

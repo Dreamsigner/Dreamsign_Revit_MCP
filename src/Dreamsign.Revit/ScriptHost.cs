@@ -82,8 +82,8 @@ namespace AstraRevitBridge
                     return ScriptResult.Failure(error, "The script plan is invalid, expired, already used, or no longer matches the document");
             }
             var output = new ScriptOutput(arguments["max_output"]?.GetValue<int>() ?? ToolCatalog.ScriptMaxOutputDefault);
-            var monitor = new ChangeMonitor(doc);
             var app = ui.Application;
+            var monitor = new ChangeMonitor(doc, new ScriptDocumentScope(app, doc));
             app.DocumentChanged += monitor.OnDocumentChanged;
             app.FailuresProcessing += monitor.OnFailuresProcessing;
             var previousContext = SynchronizationContext.Current;
@@ -92,7 +92,7 @@ namespace AstraRevitBridge
             try
             {
                 SynchronizationContext.SetSynchronizationContext(null);
-                var globals = new RevitScriptGlobals(ui.ActiveUIDocument, output, writing ? MassSurfaceFactory(doc, monitor) : null);
+                var globals = new RevitScriptGlobals(ui.ActiveUIDocument, output, monitor.Documents, writing ? MassSurfaceFactory(doc, monitor) : null);
                 var outcome = RunGuarded(doc, script, globals, mode, monitor, plan, ui, context.ViewId);
                 if (outcome.Committed)
                     changed();
@@ -139,8 +139,10 @@ namespace AstraRevitBridge
         {
             var writing = mode != "read";
             return monitor.Foreign.Count > 0 ? ForeignFailure(monitor)
+                : monitor.Documents.NotClosed.Count > 0 ? NotClosedFailure(monitor.Documents.NotClosed, output)
+                : writing && monitor.Others.Count > 0 ? OtherDocumentFailure(monitor)
                 : outcome.Mismatch ? WithOutput(ScriptResult.Failure("PREVIEW_MISMATCH", "The script effects differ from the preview; changes were undone"), output)
-                : mode == "read" && monitor.TargetChanged ? WithOutput(ScriptResult.Failure("WRITE_IN_READ_MODE", "The script modified the model in read mode; its changes were undone"), output)
+                : mode == "read" && (monitor.TargetChanged || monitor.Others.Count > 0) ? WithOutput(ReadModeFailure(monitor), output)
                 : outcome.Awaited ? WithOutput(ScriptResult.Failure("SCRIPT_ERROR", AwaitMessage), output)
                 : monitor.Failed ? WithOutput(ScriptResult.Failure("SCRIPT_ERROR", "A Revit transaction failed and was rolled back"), output)
                 : writing && monitor.NestedRollback ? WithOutput(ScriptResult.Failure("SCRIPT_ERROR", "A nested group was rolled back; Revit cannot report its element effects reliably"), output)
@@ -173,6 +175,8 @@ namespace AstraRevitBridge
             result["outcome_unknown"] = true;
             if (monitor.Foreign.Count > 0)
                 result["documents"] = new JsonArray(monitor.Foreign.Take(MaxForeignDocuments).Select(t => (JsonNode)t).ToArray());
+            if (monitor.Documents.NotClosed.Count > 0)
+                result["documents_not_closed"] = Titles(monitor.Documents.NotClosed);
             if (e.OpenTransaction)
                 result["open_transaction"] = true;
             return result;
@@ -209,11 +213,12 @@ namespace AstraRevitBridge
             {
                 if (group != null && group.Start() != TransactionStatus.Started)
                     throw new InvalidOperationException("Cannot open script transaction group");
+                monitor.Documents.GuardOthers();
                 Execute(script, globals, outcome);
                 if (mode == "read")
                     return outcome;
                 CheckWriteContext(doc, ui, viewId);
-                if (mode == "apply" && !outcome.Awaited && !monitor.Failed && !monitor.NestedRollback && monitor.Foreign.Count == 0)
+                if (mode == "apply" && !outcome.Awaited && !monitor.Failed && !monitor.NestedRollback && monitor.Foreign.Count == 0 && monitor.Others.Count == 0)
                 {
                     outcome.Mismatch = !plan.Changes.Matches(monitor.Changes);
                     if (outcome.Mismatch)
@@ -229,8 +234,12 @@ namespace AstraRevitBridge
             {
                 outcome.OpenTransaction = doc.IsValidObject && doc.IsModifiable;
                 monitor.Collect = false;
-                if (group != null)
-                    CloseGroup(group, outcome);
+                try
+                {
+                    if (group != null)
+                        CloseGroup(group, outcome);
+                }
+                finally { ReleaseDocuments(monitor.Documents, outcome); }
             }
             return outcome;
         }
@@ -278,6 +287,16 @@ namespace AstraRevitBridge
             catch (Exception e) { throw new RollbackFailedException(e, outcome.OpenTransaction); }
         }
 
+        /// <summary>Rolls back the guards of the other documents and closes those the script opened; a guard in doubt raises <see cref="RollbackFailedException"/>.</summary>
+        static void ReleaseDocuments(ScriptDocumentScope documents, Outcome outcome)
+        {
+            try
+            {
+                documents.Release();
+            }
+            catch (Exception e) { throw new RollbackFailedException(e, outcome.OpenTransaction); }
+        }
+
         static JsonObject WithOutput(JsonObject failure, ScriptOutput output)
         {
             failure["output"] = output.Lines.DeepClone();
@@ -293,18 +312,46 @@ namespace AstraRevitBridge
             return failure;
         }
 
+        static JsonObject ReadModeFailure(ChangeMonitor monitor)
+        {
+            var failure = ScriptResult.Failure("WRITE_IN_READ_MODE", "The script modified a document in read mode; its changes were undone");
+            if (monitor.Others.Count > 0)
+                failure["documents"] = Titles(monitor.Others);
+            return failure;
+        }
+
+        static JsonObject OtherDocumentFailure(ChangeMonitor monitor)
+        {
+            var failure = ScriptResult.Failure("FOREIGN_DOCUMENT_CHANGED", "The script changed another open document; those changes were undone. --preview and --apply write only to the active document");
+            failure["documents"] = Titles(monitor.Others);
+            return failure;
+        }
+
+        static JsonObject NotClosedFailure(List<string> titles, ScriptOutput output)
+        {
+            var failure = ScriptResult.Failure("DOCUMENT_NOT_CLOSED", "A document opened by the script could not be closed; it stays open in Revit, unsaved. Tell the owner");
+            failure["documents"] = Titles(titles);
+            return WithOutput(failure, output);
+        }
+
+        static JsonArray Titles(IEnumerable<string> titles) => new JsonArray(titles.Take(MaxForeignDocuments).Select(t => (JsonNode)t).ToArray());
+
         sealed class ChangeMonitor
         {
             readonly Document target;
             public bool TargetChanged, Failed, NestedRollback, Collect = true;
             public readonly ScriptChanges Changes = new ScriptChanges();
             public readonly List<string> Foreign = new List<string>();
+            /// <summary>Other documents changed by the script whose changes are undone (guarded or opened by the script).</summary>
+            public readonly List<string> Others = new List<string>();
+            public readonly ScriptDocumentScope Documents;
             public readonly List<string> Warnings = new List<string>();
             public readonly List<Document> TemporaryDocuments = new List<Document>();
 
-            public ChangeMonitor(Document target)
+            public ChangeMonitor(Document target, ScriptDocumentScope documents)
             {
                 this.target = target;
+                Documents = documents;
             }
 
             public void OnDocumentChanged(object sender, DocumentChangedEventArgs e)
@@ -324,7 +371,15 @@ namespace AstraRevitBridge
                     TargetChanged = true;
                     Changes.Record(e.GetAddedElementIds().Select(x => x.Value), e.GetModifiedElementIds().Select(x => x.Value), e.GetDeletedElementIds().Select(x => x.Value));
                 }
-                else if (!TemporaryDocuments.Contains(changed) && !Foreign.Contains(changed.Title))
+                else if (TemporaryDocuments.Contains(changed))
+                    return;
+                else if (Documents.IsGuarded(changed))
+                {
+                    // The host's own guard rollback happens once collection stops; a nested group rollback undoes nothing new.
+                    if (Collect && e.Operation != UndoOperation.TransactionGroupRolledBack && !Others.Contains(changed.Title))
+                        Others.Add(changed.Title);
+                }
+                else if (!Foreign.Contains(changed.Title))
                     Foreign.Add(changed.Title);
             }
 

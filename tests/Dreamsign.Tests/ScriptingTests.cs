@@ -195,6 +195,19 @@ public sealed class ScriptingTests
         Assert.NotNull(compiler.Compile("System.Threading.Thread.CurrentThread.ToString();", typeof(TestGlobals), Budget));
     }
 
+    [Theory]
+    [InlineData("Autodesk.Revit.ApplicationServices.Application.OpenDocumentFile")]
+    [InlineData("Autodesk.Revit.DB.Document.Close")]
+    [InlineData("Autodesk.Revit.DB.Document.Save")]
+    [InlineData("Autodesk.Revit.DB.Document.SaveAs")]
+    [InlineData("Autodesk.Revit.UI.UIApplication.OpenAndActivateDocument")]
+    public void OpeningClosingAndSavingDocumentsStayDenied(string symbol)
+        => Assert.Contains(symbol, ScriptPolicy.DeniedSymbols);
+
+    [Fact]
+    public void ReadingTheOpenDocumentsOfTheSessionIsAllowed()
+        => Assert.DoesNotContain(ScriptPolicy.DeniedSymbols, s => s.StartsWith("Autodesk.Revit.ApplicationServices.Application.Documents", StringComparison.Ordinal));
+
     [Fact]
     public void AwaitCanBeRejected()
     {
