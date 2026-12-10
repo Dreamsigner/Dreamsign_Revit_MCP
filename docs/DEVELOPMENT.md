@@ -64,7 +64,8 @@ sont refusées en écriture. Une annulation de groupe imbriqué rend le suivi de
 toute nouvelle écriture.
 
 Le compilateur refuse (`DS0001`) les API listées dans `ScriptPolicy.DeniedSymbols` :
-dialogues Revit et Windows, enregistrement, fermeture ou ouverture de documents,
+dialogues Revit et Windows, enregistrement, fermeture ou ouverture directe de
+documents (le helper `Open` ouvre un fichier et le referme sans l’enregistrer),
 `PostCommand`, sélections interactives, `System.Diagnostics.Process` et
 `Thread.Sleep`. Ce garde-fou vise les erreurs, pas les scripts malveillants.
 
@@ -139,6 +140,14 @@ conceptuel pour l’aperçu de la surface, puis exécuter :
 ```text
 dotnet test tests/Dreamsign.Tests/Dreamsign.Tests.csproj -c Release --filter FullyQualifiedName~LiveRevitTests
 ```
+
+Pour la lecture multidocument, `CodeModeReadsEveryOpenDocumentOfTheSession`
+compare les documents de `status` à ceux de `Docs`. Ouvrir un second projet
+de test dans la même session pour couvrir deux documents. Définir
+`DREAMSIGN_REVIT_OPEN_FILE` avec le chemin absolu d’un autre
+`Dreamsign_MCP_*.rvt` enregistré et **fermé** dans Revit pour vérifier qu’`Open`
+le lit, le referme, et qu’une écriture dans ce fichier en mode lecture échoue
+avec `WRITE_IN_READ_MODE`.
 
 Ces tests vérifient l’annulation de l’aperçu d’une surface de volume, puis
 créent par `--preview`/`--apply` un niveau temporaire et le suppriment de la même

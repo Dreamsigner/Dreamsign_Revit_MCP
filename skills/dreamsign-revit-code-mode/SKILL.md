@@ -1,13 +1,15 @@
 ---
 name: dreamsign-revit-code-mode
-description: Read or edit the authorized open Revit 2027 model with a short C# script run by Dreamsign.Revit.Mcp.exe. Preview script writes before applying them from Codex.
+description: Read or edit the authorized open Revit 2027 model, and read the other documents of its Revit session, with a short C# script run by Dreamsign.Revit.Mcp.exe. Preview script writes before applying them from Codex.
 ---
 
 # Dreamsign Revit Code Mode
 
 The Revit add-in runs a C# script (`.csx`) against the authorized active
 document and returns the script output. Filter, loop and aggregate inside the
-script.
+script. A script can also read every document open in the same Revit session
+and open a saved `.rvt` or `.rfa` file in the background; writes stay limited
+to the active document.
 
 Select the active document in the Dreamsign MCP panel. The document must have
 an existing Revit file path ending in `.rvt`, `.rfa`, `.rte` or `.rft`. If Revit
@@ -42,7 +44,7 @@ call operator `& "C:\...\Dreamsign.Revit.Mcp.exe" status`.
 
 | Command | Use |
 |---|---|
-| `Dreamsign.Revit.Mcp.exe status` | Target document, revision, `document_token`. Run first. |
+| `Dreamsign.Revit.Mcp.exe status` | Target document, revision, `document_token`, and `documents` open in the session (title, path, active, family; at most 50). Run first. |
 | `Dreamsign.Revit.Mcp.exe run FILE.csx` | Run a script in read mode. Output capped at 8000 characters. |
 | `Dreamsign.Revit.Mcp.exe run FILE.csx --max-output N` | Same, cap N (256 to 100000). Raise only when needed. |
 | `Dreamsign.Revit.Mcp.exe run FILE.csx --preview` | Simulate a write and roll back its model changes. Review `changes` and capture `plan_id`. |
@@ -71,6 +73,13 @@ Write scripts must be self-contained. The compiler rejects `#load` and `#r`.
 - `Doc` (`Document`), `UiDoc` (`UIDocument`): full Revit API. Namespaces
   `System`, `System.Linq`, `System.Collections.Generic`, `Autodesk.Revit.DB`,
   `Autodesk.Revit.UI` are imported.
+- `Docs`: documents open in the Revit session, including `Doc`, without linked
+  models. `DocByTitle(title)` returns the one with exactly that title (copy it
+  from `status`) and fails if none or several match; then select by `PathName`.
+- `Open(path)` returns the open document with that absolute `.rvt`/`.rfa` path,
+  or opens the file in the background (a workshared file is detached). The
+  host closes it without saving when the script ends, even after an error or
+  timeout. Read from it in the same script; never keep its reference.
 - Units: `M(meters)` to internal, `ToM(length)`, `ToM2(area)` to metres.
 - Queries: `Elements<T>()`, `OfCategory(BuiltInCategory)`, `ById(long)`.
 - `CreateMassSurface(name, templatePath, outline)` creates and places a loadable conceptual mass with one planar face. Use a unique family name, an absolute path to a conceptual mass `.rft`, and a closed planar `CurveLoop` in project coordinates (Revit internal units). Call it in preview and apply without opening a transaction around it. Read the returned `FamilyInstance.Id` from the apply result.
@@ -83,13 +92,16 @@ Write scripts must be self-contained. The compiler rejects `#load` and `#r`.
 - Print only what answers the question. Never dump whole elements or parameter lists.
 - Prefer counts and short tables; round numbers (`Math.Round(x, 3)`).
 - Plain `run` is read-only. If a script commits model changes in read mode, the host rolls them back and returns an error.
-- Never touch `Doc.Application.Documents` or another open document.
+- Other documents are read-only in every mode: a change to any open or opened
+  document is undone. Use `Docs`, `DocByTitle` and `Open`, not
+  `Doc.Application.Documents` or `OpenDocumentFile`.
+- Opening a large file blocks Revit and is not interrupted by the 90 s limit.
 - For a loadable mass surface, let `CreateMassSurface` manage its temporary family document and verify the placed face. A template change between preview and apply invalidates the comparison and rolls back the project changes.
 - `await` is rejected at compile time: scripts run synchronously on the Revit thread.
 - A 90 s limit is checked automatically in every loop, method, local function and lambda block.
 - Rejected at compile time (`DS0001`): `TaskDialog`, `Document.Save/SaveAs/Close`,
   `SynchronizeWithCentral`, `ReloadLatest`, `UIDocument.SaveAndClose`,
-  `OpenAndActivateDocument`, `OpenDocumentFile`, `PostCommand`, interactive picks and
+  `OpenAndActivateDocument`, `OpenDocumentFile` (use `Open`), `PostCommand`, interactive picks and
   placement, `System.Diagnostics.Process`, `Thread.Sleep` and message boxes. This guardrail covers accidental calls.
 
 ## Errors
@@ -98,10 +110,11 @@ Write scripts must be self-contained. The compiler rejects `#load` and `#r`.
 |---|---|
 | `COMPILE_ERROR` | `diagnostics` give `(line,col): CSxxxx message` (or `DS0001`/`DS0002` for blocked APIs and `await`). Fix the script; Revit was not touched. |
 | `COMPILE_TIMEOUT` | Compilation took over 20 s or another one is still running. Retry once. |
-| `WRITE_IN_READ_MODE` | The script changed the model; changes were undone. Remove the write. |
+| `WRITE_IN_READ_MODE` | The script changed a document (active, open or opened; other ones in `documents`); changes were undone. Remove the write. |
 | `PLAN_NOT_FOUND` / `PLAN_EXPIRED` / `PLAN_STALE` / `SCRIPT_CHANGED` | Verify the target and preview the intended script again. |
 | `PREVIEW_MISMATCH` | The replay produced different element effects and was rolled back. Inspect the result before preparing a new preview. |
-| `FOREIGN_DOCUMENT_CHANGED` | Another document was changed and NOT undone. Tell the owner; list `documents`. |
+| `FOREIGN_DOCUMENT_CHANGED` | A write touched another document. With `changes_applied:false` it was undone: write only to `Doc`. With `changes_applied:true` it was NOT undone: tell the owner; list `documents`. |
+| `DOCUMENT_NOT_CLOSED` | A document opened by `Open` stayed open, unsaved (`documents`). Tell the owner; never save it. |
 | `SCRIPT_ERROR` / `SCRIPT_TIMEOUT` | Script or Revit failure, timeout, or nested group rollback. Check `changes_applied` and fix the script before a new preview. |
 | `ROLLBACK_FAILED` | Outcome unknown (`open_transaction:true` if the script left one open). Run `status`, inspect, tell the owner. |
 | `TIMEOUT_OUTCOME_UNKNOWN` | Revit did not answer in time. Run `status` and re-read; never re-run a write. |
@@ -118,6 +131,13 @@ var rows = Elements<Wall>()
     .OrderBy(g => g.Key)
     .Select(g => new object[] { g.Key, g.Count() });
 Out.Table(rows, "level", "walls");
+```
+
+## Example: count walls in another document
+
+```csharp
+var other = Open(@"C:\Projects\Reference.rvt"); // or DocByTitle("Reference")
+Out.Count("walls", new FilteredElementCollector(other).OfClass(typeof(Wall)).GetElementCount());
 ```
 
 ## Example: windows without Mark on a level, in metres

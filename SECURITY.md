@@ -18,14 +18,22 @@ de l’utilisateur Windows. Il faut le traiter comme un accès complet à la ses
   `Dreamsign.Revit.Mcp.exe` ni par l’assistant. Le complément n’authentifie pas
   l’appelant. N’utiliser que des assistants, extensions et programmes de confiance
   dans cette session.
+- **Portée.** Depuis la 0.9.0, un script lit **tous les documents ouverts de la
+  session Revit ciblée** (`Docs`, `DocByTitle`) et peut ouvrir en arrière-plan
+  tout fichier `.rvt` ou `.rfa` accessible au compte Windows (`Open`). Le choix
+  de l’instance Revit et la vérification du document actif restent inchangés ;
+  les écritures restent limitées au document actif.
 - **Mode lecture.** `run` sans option exécute le script dans un groupe de
-  transactions toujours annulé et refuse toute modification **du document cible**
+  transactions toujours annulé sur le document actif et sur chaque autre document
+  modifiable de la session ; les documents ouverts par `Open` sont fermés sans
+  enregistrer. Toute modification de l’un d’eux est annulée et refusée
   (`WRITE_IN_READ_MODE`). Il n’isole rien d’autre : un script peut lire et écrire
-  des fichiers, accéder au réseau ou modifier un autre document ouvert. Une
-  modification d’un autre document n’est pas annulée ; elle est signalée par
-  `FOREIGN_DOCUMENT_CHANGED`.
+  des fichiers ou accéder au réseau. Un document que l’hôte n’a pas pu protéger
+  (par exemple créé pendant le script par l’API Revit) n’est pas restauré ; sa
+  modification est signalée par `FOREIGN_DOCUMENT_CHANGED` avec
+  `changes_applied: true`.
 - **API refusées.** La liste `ScriptPolicy.DeniedSymbols` (dialogues, enregistrement,
-  ouverture ou fermeture de documents, `PostCommand`, `Process`, `Thread.Sleep`…)
+  ouverture ou fermeture directe de documents — `Open` est la seule ouverture prévue —, `PostCommand`, `Process`, `Thread.Sleep`…)
   est vérifiée à la compilation. Elle évite des erreurs courantes ; elle se
   contourne par réflexion ou par des API équivalentes et n’est pas une sandbox.
 - **Délai coopératif.** La limite de 90 s est vérifiée par des appels insérés

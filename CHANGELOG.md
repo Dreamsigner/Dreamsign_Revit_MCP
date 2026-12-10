@@ -1,5 +1,17 @@
 # Historique des changements
 
+## 0.9.0 — non publiée
+
+### Ajouts
+- Lecture multidocument : `Docs` (documents ouverts de la session Revit, sans les liens), `DocByTitle(titre)` (erreur explicite si le titre est absent ou ambigu) et `Open(chemin)`, qui renvoie le document ouvert correspondant ou ouvre en arrière-plan un `.rvt`/`.rfa` existant, puis le ferme sans enregistrer en fin de script, y compris après une erreur ou un dépassement de délai. Un fichier partagé est détaché du central. `Doc` reste le document actif.
+- `status` liste jusqu’à 50 documents ouverts (titre, chemin, actif, famille).
+
+### Changements
+- Le mode lecture annule et refuse (`WRITE_IN_READ_MODE`) toute modification d’un document de la session ou ouvert par le script, et plus seulement du document actif.
+- En `--preview` et `--apply`, une écriture dans un autre document est désormais annulée ; elle reste refusée par `FOREIGN_DOCUMENT_CHANGED`, avec `changes_applied: false`. L’écriture multidocument est prévue dans une version ultérieure.
+- Nouveau code `DOCUMENT_NOT_CLOSED` si un document ouvert par `Open` ne peut pas être refermé.
+- La ligne de commande exige un complément 0.9.0 ou plus récent (`UPGRADE_REQUIRED` sinon).
+
 ## 0.8.0 — 10 décembre 2026
 
 ### Retraits

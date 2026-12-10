@@ -33,7 +33,8 @@ The MSI guard targets .NET Framework 4.8 because it is hosted by WiX DTF.
 The pipe protocol has two operations, defined in `tool-catalog.json`:
 
 - `get_active_document`: identity, path, revision and session token of the
-  active document. Used for target discovery, `status` and `doctor`.
+  active document, and up to 50 open documents of the session. Used for target
+  discovery, `status` and `doctor`.
 - `run_script`: compile and run a C# script in `read`, `preview` or `apply` mode.
 
 ## Request path
@@ -68,8 +69,14 @@ the Revit thread and 150 s client timeout. No request is replayed after a timeou
   expire after five minutes and can be applied once.
 - `apply` replays the same script, compares its effects with the plan, and
   assimilates the group only if they match.
-- Changes to another open document cannot be rolled back and are reported as
-  `FOREIGN_DOCUMENT_CHANGED`. Revit warnings are returned, never shown.
+- Scripts read every open document of the session (`Docs`, `DocByTitle`) and can
+  open a `.rvt`/`.rfa` file in the background (`Open`). `ScriptDocumentScope`
+  wraps every other editable document in a transaction group that is always
+  rolled back and closes script-opened documents without saving, even after an
+  error or timeout. A change to one of them fails with `WRITE_IN_READ_MODE` in
+  read mode and `FOREIGN_DOCUMENT_CHANGED` (undone) in preview and apply. A
+  document the host could not guard keeps the unrecoverable
+  `FOREIGN_DOCUMENT_CHANGED` report. Revit warnings are returned, never shown.
 - `ScriptPolicy.DeniedSymbols` rejects at compile time APIs that show UI, save,
   close or open documents, start processes or block the thread. `await` is rejected.
 

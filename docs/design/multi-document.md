@@ -1,6 +1,6 @@
 # Conception : Code Mode multidocument (0.9.0)
 
-Statut : proposition, à valider par le propriétaire avant implémentation.
+Statut : validée ; phase 1 implémentée sur `feature/multi-document` (0.9.0, non publiée).
 
 ## Besoin
 
@@ -86,12 +86,28 @@ l'instance Revit (si plusieurs sont ouvertes) reste fait dans le panneau.
 
 ## Phases
 
-1. **Lecture multidocument** : `Docs`, `DocByTitle`, `Open` en lecture ; `status`
+1. [x] **Lecture multidocument** : `Docs`, `DocByTitle`, `Open` en lecture ; `status`
    liste les documents ouverts. Test natif : lire deux projets ouverts.
-2. **Écriture multidocument** : preview/apply par document, copie A → B.
+2. [ ] **Écriture multidocument** : preview/apply par document, copie A → B.
    Test natif : copier un mur d'un projet de test vers un autre.
-3. **Familles** : `EditFamily`, `NewFamily`, `Save`/`SaveAs`, `LoadFamily`, validation `--allow-save`, racine
+3. [ ] **Familles** : `EditFamily`, `NewFamily`, `Save`/`SaveAs`, `LoadFamily`, validation `--allow-save`, racine
    J:/repli D:. Test natif : créer une famille depuis un gabarit, l'enregistrer
    dans le repli et la charger.
 
 Chaque phase est livrée avec tests hors Revit, test natif, doc et skill à jour.
+
+## Phase 1 : réalisation et écarts
+
+- `Docs` exclut les modèles liés (accessibles par `RevitLinkInstance.GetLinkDocument()`).
+- `DocByTitle` compare le titre exact, tel que `status` le donne.
+- `Open` n’accepte que `.rvt` et `.rfa` existants ; un fichier partagé est ouvert
+  détaché du central (`DetachAndPreserveWorksets`) car il n’est jamais enregistré.
+- `OpenDocumentFile` et `Document.Close` **restent refusés** (DS0001) : `Open` est la
+  seule ouverture, ce qui garantit la fermeture. `Application.Documents` reste lisible.
+- Lecture seule pour les autres documents dans tous les modes : chaque document
+  modifiable de la session est encadré par un `TransactionGroup` toujours annulé.
+  `FOREIGN_DOCUMENT_CHANGED` est conservé jusqu’à la phase 2, avec `changes_applied: false`
+  quand l’écriture a été annulée ; il reste non annulable pour un document créé pendant
+  le script par l’API (`NewFamilyDocument`, `EditFamily`), non encore pris en charge.
+- `MinimumBridgeVersion` passe à 0.9.0. Sélection de l’instance et contrôle du
+  document actif inchangés.
