@@ -47,7 +47,7 @@ public sealed class LiveRevitTests
         Assert.True(preview["success"]?.GetValue<bool>(), preview.ToJsonString());
         Assert.True(preview["return"]!.GetValue<bool>());
         Assert.False(preview["changes_applied"]!.GetValue<bool>());
-        Assert.True(preview["changes"]!["created"]!.GetValue<int>() > 0);
+        Assert.True(ActiveChanges(preview)["created"]!.GetValue<int>() > 0);
 
         var read = await runtime.HandleAsync("run_script", new JsonObject
         {
@@ -81,7 +81,7 @@ public sealed class LiveRevitTests
             var preview = await RunScript(runtime, writer, "preview");
             Assert.True(preview["success"]?.GetValue<bool>(), preview.ToJsonString());
             Assert.False(preview["changes_applied"]!.GetValue<bool>());
-            Assert.True(preview["changes"]!["created"]!.GetValue<int>() > 0);
+            Assert.True(ActiveChanges(preview)["created"]!.GetValue<int>() > 0);
             Assert.Null(await FindLevel(runtime, name));
             Assert.Equal(original["revision"]!.GetValue<long>(), preview["revision"]!.GetValue<long>());
 
@@ -141,17 +141,85 @@ public sealed class LiveRevitTests
         Assert.True(read["return"]!.GetValue<int>() > 0);
         Assert.False(await IsOpen(runtime, path));
 
-        var write = await RunScript(runtime, $$"""
+        var writer = $$"""
             var d = Open({{path}});
             using var tx = new Transaction(d, "Dreamsign Code Mode test");
             if (tx.Start() != TransactionStatus.Started)
                 throw new InvalidOperationException("Could not start transaction");
             Level.Create(d, M(321.123));
             tx.Commit();
-            """, "read");
+            """;
+        var write = await RunScript(runtime, writer, "read");
         Assert.Equal("WRITE_IN_READ_MODE", write["code"]?.GetValue<string>());
         Assert.False(await IsOpen(runtime, path));
+
+        // Documents opened by Open stay read-only in write modes until saving is supported.
+        var preview = await RunScript(runtime, writer, "preview");
+        Assert.Equal("OPENED_DOCUMENT_CHANGED", preview["code"]?.GetValue<string>());
+        Assert.False(preview["changes_applied"]!.GetValue<bool>());
+        Assert.False(await IsOpen(runtime, path));
     }
+
+    /// <summary>DREAMSIGN_REVIT_SECOND_DOCUMENT: title of another saved Dreamsign_MCP_* project open in the same Revit session; the active one needs a wall.</summary>
+    [LiveRevitFact("DREAMSIGN_REVIT_SECOND_DOCUMENT")]
+    public async Task CodeModeCopiesAWallIntoAnotherOpenDocument()
+    {
+        var second = Environment.GetEnvironmentVariable("DREAMSIGN_REVIT_SECOND_DOCUMENT")!;
+        Assert.StartsWith(ToolCatalog.TestProjectPrefix, second);
+        var runtime = TestRuntime();
+        var title = JsonSerializer.Serialize(second);
+        var copy = $$"""
+            var target = DocByTitle({{title}});
+            var wall = Elements<Wall>().OrderBy(w => w.Id.Value).First();
+            using var tx = new Transaction(target, "Dreamsign Code Mode test");
+            if (tx.Start() != TransactionStatus.Started)
+                throw new InvalidOperationException("Could not start transaction");
+            var copied = ElementTransformUtils.CopyElements(Doc, new List<ElementId> { wall.Id }, target, Transform.Identity, new CopyPasteOptions());
+            if (tx.Commit() != TransactionStatus.Committed)
+                throw new InvalidOperationException("Could not commit transaction");
+            return string.Join(",", copied.Select(id => id.Value));
+            """;
+
+        var stale = await RunScript(runtime, copy, "preview");
+        var preview = await RunScript(runtime, copy, "preview");
+        Assert.True(preview["success"]?.GetValue<bool>(), preview.ToJsonString());
+        Assert.False(preview["changes_applied"]!.GetValue<bool>());
+        var changed = Assert.Single(preview["changes"]!.AsArray())!;
+        Assert.Equal(second, changed["document"]!.GetValue<string>());
+        Assert.False(changed["active"]!.GetValue<bool>());
+        Assert.True(changed["created"]!.GetValue<int>() >= 1);
+
+        var applied = await RunScript(runtime, copy, "apply", preview["plan_id"]!.GetValue<string>());
+        var copied = applied["return"]?.GetValue<string>() ?? "";
+        try
+        {
+            Assert.True(applied["success"]?.GetValue<bool>(), applied.ToJsonString());
+            Assert.True(applied["changes_applied"]!.GetValue<bool>());
+            Assert.Equal("PLAN_STALE", (await RunScript(runtime, copy, "apply", stale["plan_id"]!.GetValue<string>()))["code"]?.GetValue<string>());
+        }
+        finally
+        {
+            // Only the elements copied by this test may be removed. Never save automatically.
+            if (copied.Length > 0)
+            {
+                var remover = $$"""
+                    var target = DocByTitle({{title}});
+                    using var tx = new Transaction(target, "Dreamsign Code Mode test");
+                    if (tx.Start() != TransactionStatus.Started)
+                        throw new InvalidOperationException("Could not start transaction");
+                    target.Delete("{{copied}}".Split(',').Select(id => new ElementId(long.Parse(id))).ToList());
+                    if (tx.Commit() != TransactionStatus.Committed)
+                        throw new InvalidOperationException("Could not commit transaction");
+                    """;
+                var cleanup = await RunScript(runtime, remover, "preview");
+                var deleted = cleanup["success"]?.GetValue<bool>() == true ? await RunScript(runtime, remover, "apply", cleanup["plan_id"]!.GetValue<string>()) : cleanup;
+                Assert.True(deleted["success"]?.GetValue<bool>(), "Copied wall cleanup failed: " + deleted.ToJsonString());
+            }
+        }
+    }
+
+    private static JsonNode ActiveChanges(JsonObject result)
+        => result["changes"]!.AsArray().Single(d => d!["active"]!.GetValue<bool>())!;
 
     private static BridgeRuntime TestRuntime()
     {

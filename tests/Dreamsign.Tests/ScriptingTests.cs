@@ -30,6 +30,25 @@ public sealed class ScriptingTests
     }
 
     [Fact]
+    public async Task WriteScriptsCanDeclareACallbackClass()
+    {
+        // Same shape as the IDuplicateTypeNamesHandler of the skill's copy example.
+        const string source = """
+            class Reverse : IComparer<int>
+            {
+                public int Compare(int x, int y) => y.CompareTo(x);
+            }
+            var values = new List<int> { 1, 3, 2 };
+            values.Sort(new Reverse());
+            return values[0];
+            """;
+        var compiled = new ScriptCompiler([typeof(ScriptOutput).Assembly.Location], ["System.Collections.Generic"])
+            .Compile(source, typeof(TestGlobals), Budget, requireStandalone: true);
+
+        Assert.Equal(3, await compiled.RunAsync(new TestGlobals(), CancellationToken.None));
+    }
+
+    [Fact]
     public void CompileErrorReportsLineNumbers()
     {
         var error = Assert.Throws<ScriptCompileException>(() => Compiler().Compile("int x = ;", typeof(TestGlobals), Budget));
@@ -124,6 +143,42 @@ public sealed class ScriptingTests
         Assert.False(result["success"]!.GetValue<bool>());
         Assert.Equal("COMPILE_ERROR", result["code"]!.GetValue<string>());
         Assert.Single(result["diagnostics"]!.AsArray());
+    }
+
+    [Fact]
+    public void DocumentStatusesAreListedWithTheirPathAndStatus()
+    {
+        var result = new JsonObject();
+
+        ScriptResult.AddDocumentStatuses(result, [("B", @"C:\B.rvt", "committed"), ("A", @"C:\A.rvt", "rolled_back")]);
+
+        var first = result["documents"]!.AsArray()[0]!;
+        Assert.Equal(["document", "path", "status"], first.AsObject().Select(p => p.Key));
+        Assert.Equal("committed", first["status"]!.GetValue<string>());
+        Assert.Null(result["documents_total"]);
+        Assert.Null(result["outcome_unknown"]);
+    }
+
+    [Fact]
+    public void AnUnknownDocumentStatusMarksTheOutcomeUnknown()
+    {
+        var result = new JsonObject();
+
+        ScriptResult.AddDocumentStatuses(result, [("B", "", "committed"), ("A", "", "unknown")]);
+
+        Assert.True(result["outcome_unknown"]!.GetValue<bool>());
+    }
+
+    [Fact]
+    public void LongDocumentStatusListsAreCappedAndGiveTheirTotal()
+    {
+        var result = new JsonObject();
+        var statuses = Enumerable.Range(0, 25).Select(i => ("D" + i, "", "committed")).ToArray();
+
+        ScriptResult.AddDocumentStatuses(result, statuses);
+
+        Assert.Equal(20, result["documents"]!.AsArray().Count);
+        Assert.Equal(25, result["documents_total"]!.GetValue<int>());
     }
 
     [Fact]

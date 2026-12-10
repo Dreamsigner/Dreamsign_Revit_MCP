@@ -20,9 +20,12 @@ de l’utilisateur Windows. Il faut le traiter comme un accès complet à la ses
   dans cette session.
 - **Portée.** Depuis la 0.9.0, un script lit **tous les documents ouverts de la
   session Revit ciblée** (`Docs`, `DocByTitle`) et peut ouvrir en arrière-plan
-  tout fichier `.rvt` ou `.rfa` accessible au compte Windows (`Open`). Le choix
-  de l’instance Revit et la vérification du document actif restent inchangés ;
-  les écritures restent limitées au document actif.
+  tout fichier `.rvt` ou `.rfa` accessible au compte Windows (`Open`). En
+  `--preview`/`--apply`, il peut **modifier tous les documents ouverts dans
+  l’interface de cette session Revit**, pas seulement le document actif. Les
+  fichiers ouverts par `Open` restent en lecture seule et ne sont jamais
+  enregistrés. Le choix de l’instance Revit et la vérification du document actif
+  restent inchangés ; aucun fichier n’est enregistré par Code Mode.
 - **Mode lecture.** `run` sans option exécute le script dans un groupe de
   transactions toujours annulé sur le document actif et sur chaque autre document
   modifiable de la session ; les documents ouverts par `Open` sont fermés sans
@@ -40,9 +43,11 @@ de l’utilisateur Windows. Il faut le traiter comme un accès complet à la ses
   dans les boucles, méthodes et lambdas du script. Un appel bloquant dans une API
   .NET ou Revit n’est pas interrompu : Revit reste occupé et le client renvoie
   `TIMEOUT_OUTCOME_UNKNOWN`. L’état du modèle doit alors être relu.
-- **Ciblage.** Le document est vérifié par titre et chemin complet ; les écritures
-  passent par un plan lié au hachage du script, au jeton, à la révision et à la
-  vue active. Ces contrôles limitent les erreurs de cible et les rejeux ; ils ne
+- **Ciblage.** Le document actif est vérifié par titre et chemin complet ; les
+  écritures passent par un plan lié au hachage du script, au jeton et à la
+  révision du document actif, à la vue active et à la révision de chaque document
+  ouvert de la session. Revit ne valide pas plusieurs documents dans une seule transaction :
+  un échec en cours d’application est signalé par `PARTIAL_APPLY`. Ces contrôles limitent les erreurs de cible et les rejeux ; ils ne
   garantissent pas la pertinence d’un script écrit par l’assistant. Relire le
   résultat de `--preview` avant `--apply`.
 

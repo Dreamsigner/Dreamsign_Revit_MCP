@@ -177,11 +177,12 @@ namespace AstraRevitBridge
         internal Job Pending;
         static Dictionary<string, Identity> identities = new Dictionary<string, Identity>();
         static Dictionary<string, long> revisions = new Dictionary<string, long>();
-        static Document scriptDocument;
+        /// <summary>True while a script runs: every change then comes from the script or its groups, and ScriptHost bumps the revisions itself.</summary>
+        static bool scriptRunning;
 
         internal static void OnDocumentChanged(Document d)
         {
-            if (!d.Equals(scriptDocument))
+            if (!scriptRunning)
                 Changed(d);
         }
 
@@ -261,12 +262,12 @@ namespace AstraRevitBridge
                     return App.Error("WRONG_DOCUMENT_PATH", "Script writes require the authorized document path");
                 if (a["document_token"] != null && Str(a, "document_token") != Token(d))
                     return App.Error("DOCUMENT_CHANGED", "The document token does not match the active document");
-                scriptDocument = d;
+                scriptRunning = true;
                 try
                 {
-                    return ScriptHost.Run(ui, d, script, a, Token(d), Revision(d), () => Changed(d));
+                    return ScriptHost.Run(ui, d, script, a, new ScriptRevisions(Token, Revision, Changed));
                 }
-                finally { scriptDocument = null; }
+                finally { scriptRunning = false; }
             }
             throw new ArgumentException("Unknown operation");
         }

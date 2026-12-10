@@ -1,6 +1,7 @@
 # Conception : Code Mode multidocument (0.9.0)
 
-Statut : validée ; phase 1 implémentée sur `feature/multi-document` (0.9.0, non publiée).
+Statut : validée ; phases 1 et 2 implémentées sur `feature/multi-document` (0.9.0, non publiée).
+La phase 2 attend son test natif.
 
 ## Besoin
 
@@ -88,7 +89,7 @@ l'instance Revit (si plusieurs sont ouvertes) reste fait dans le panneau.
 
 1. [x] **Lecture multidocument** : `Docs`, `DocByTitle`, `Open` en lecture ; `status`
    liste les documents ouverts. Test natif : lire deux projets ouverts.
-2. [ ] **Écriture multidocument** : preview/apply par document, copie A → B.
+2. [x] **Écriture multidocument** : preview/apply par document, copie A → B.
    Test natif : copier un mur d'un projet de test vers un autre.
 3. [ ] **Familles** : `EditFamily`, `NewFamily`, `Save`/`SaveAs`, `LoadFamily`, validation `--allow-save`, racine
    J:/repli D:. Test natif : créer une famille depuis un gabarit, l'enregistrer
@@ -111,3 +112,64 @@ Chaque phase est livrée avec tests hors Revit, test natif, doc et skill à jour
   le script par l’API (`NewFamilyDocument`, `EditFamily`), non encore pris en charge.
 - `MinimumBridgeVersion` passe à 0.9.0. Sélection de l’instance et contrôle du
   document actif inchangés.
+
+## Phase 2 : réalisation et écarts
+
+- Chaque document modifiable de l’interface (actif compris) est encadré par un
+  `TransactionGroup`. `read` et `--preview` les annulent tous. `--apply` ne valide
+  rien si un document diffère de l’aperçu (`PREVIEW_MISMATCH`).
+- Effets par document (`ScriptChangeSet`, clé = jeton de document du complément) :
+  même ensemble de documents modifiés, puis, pour chacun, la règle existante
+  (créations comptées, modifications et suppressions comparées par identifiants,
+  entrées des helpers dans l’ordre). Un document sans effet net n’est pas compté.
+- Le plan reste lié au script, au jeton et à la révision du document actif et à la
+  vue active ; il est aussi lié à l’ensemble des documents ouverts de la session
+  (sans les liens) et à la révision de chacun, relevés avant l’exécution du script.
+  Un document de la liste fermé, un nouveau document ouvert ou une révision
+  différente donne `PLAN_STALE` : toute modification d’un document ouvert entre
+  l’aperçu et l’application impose un nouvel aperçu. Les documents ouverts par
+  `Open` pendant le script n’en font pas partie, puisqu’ils sont refermés.
+- La révision d’un document augmente à chaque événement `DocumentChanged` hors
+  script : toute transaction validée, annulée ou rétablie, y compris par un autre
+  complément ou par une commande Revit qui crée une transaction implicite.
+- Seuls les changements d’éléments (créés, modifiés, supprimés) sont suivis et
+  garantis par la comparaison. Un changement sans élément (réglages du document,
+  unités…) n’est pas garanti quand le script modifie plusieurs documents : le
+  faire dans un script séparé qui ne modifie que le document actif.
+- Pendant un script, le complément ignore les événements de modification de tous
+  les documents ; il incrémente ensuite lui-même la révision de chaque document
+  validé (ou à l’issue inconnue), de chaque document non encadré modifié et, après
+  `ROLLBACK_FAILED`, de tous les documents encadrés.
+- Ordre d’assimilation : les autres documents d’abord, par titre puis chemin (ordinal), puis
+  le document actif. Le groupe du document actif n’est assimilé que s’il a des
+  effets, ou si aucun document n’en a (comportement antérieur conservé).
+- `PARTIAL_APPLY` : un document n’a pas été validé après qu’un autre l’a été.
+  `changes_applied: true`, `documents` donne `{document, path, status}` avec
+  `committed`, `rolled_back` ou `unknown` (et `outcome_unknown: true` si un statut
+  est inconnu), limitée à 20 entrées (`documents_total` au-delà), et
+  `documents_not_closed` si un document ouvert par `Open` n’a pas pu être fermé.
+  Un échec dès le premier document reste `SCRIPT_ERROR`.
+- `ROLLBACK_FAILED` : toutes les annulations sont tentées même si l’une échoue,
+  et les messages de l’actif et des autres documents sont conservés. Si des
+  groupes ont été assimilés ou n’ont pas pu être annulés, `documents` donne leur
+  statut : un groupe dont l’annulation n’est pas confirmée passe à `unknown`
+  (document actif compris) ; les documents non encadrés modifiés passent alors
+  dans `foreign_documents`.
+- `DOCUMENT_NOT_CLOSED` après une application validée : le message et
+  `changes_applied: true` disent que les changements ont été validés.
+- `OPENED_DOCUMENT_CHANGED` : les documents ouverts par `Open` restent en lecture
+  seule jusqu’à la phase 3 ; leurs modifications sont perdues à la fermeture et
+  toutes les autres sont annulées. En mode lecture, le code reste `WRITE_IN_READ_MODE`.
+- `FOREIGN_DOCUMENT_CHANGED` ne subsiste que pour un document non encadré (groupe
+  refusé, ou document créé pendant le script par l’API, comme `NewFamilyDocument`
+  ou `EditFamily`), avec `changes_applied: true`. Les documents temporaires de
+  `CreateMassSurface` restent ignorés.
+- Garde-fous inchangés : document et vue actifs identiques en fin de script,
+  aucune transaction ouverte dans un document encadré, `Save`/`SaveAs`,
+  `OpenDocumentFile` et `Document.Close` refusés (DS0001).
+  `ElementTransformUtils.CopyElements` et `CopyPasteOptions` sont autorisés.
+- Pas de helper de copie : le skill documente `CopyElements` avec un
+  `IDuplicateTypeNamesHandler` qui renvoie `UseDestinationTypes`.
+- `changes` devient une liste ; `tool-catalog.json` et `code-mode-api.txt` ne
+  décrivent pas la réponse et restent inchangés. `MinimumBridgeVersion` reste
+  0.9.0 : un complément 0.9.0 de la phase 1 répond encore avec l’ancien format.

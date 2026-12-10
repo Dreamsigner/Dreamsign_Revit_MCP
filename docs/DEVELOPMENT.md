@@ -38,8 +38,9 @@ la ligne de commande offre la même sélection avec
 sans chemin à partir d’un gabarit, l’enregistrer avant de le sélectionner.
 
 `status` vérifie la cible. `run FICHIER.csx` exécute une lecture. Pour modifier
-le document, le script ouvre ses transactions Revit sur `Doc` et les termine
-avant de rendre la main. Choisir des API adaptées au document, par exemple
+un document, le script ouvre ses transactions Revit sur `Doc` ou sur un autre
+document ouvert dans l’interface (`Docs`, `DocByTitle`) et les termine avant de
+rendre la main. Choisir des API adaptées au document, par exemple
 `Doc.FamilyManager` dans une famille.
 
 ```powershell
@@ -47,15 +48,23 @@ Dreamsign.Revit.Mcp.exe run modifier.csx --preview
 Dreamsign.Revit.Mcp.exe run modifier.csx --apply PLAN_ID
 ```
 
-`--preview` annule le groupe de transactions et renvoie `plan_id`, les nombres
-d’éléments créés, modifiés ou supprimés et un échantillon d’identifiants.
-Après examen, `--apply` reprend exactement le même script sur le même document,
-à la même révision et dans la même vue active. Le plan expire après cinq minutes
-et est consommé dès que le script d’application est exécuté. Le complément
-compare le nombre de créations et les ensembles d’identifiants modifiés ou
-supprimés avant de valider. Les deux commandes s’exécutent sans confirmation
-dans Revit. L’application valide la modification en mémoire ; l’enregistrement
-du fichier reste une action séparée.
+Le document actif et chaque autre document modifiable de la session sont
+encadrés par un groupe de transactions. `--preview` les annule tous et renvoie
+`plan_id` et `changes` : un objet par document modifié (titre, chemin, actif,
+nombres d’éléments créés, modifiés ou supprimés, échantillon d’identifiants).
+Après examen, `--apply` reprend exactement le même script, avec le même document
+actif, la même vue active et les mêmes documents ouverts, chacun à la même
+révision : toute modification d’un document ouvert entre l’aperçu et
+l’application impose un nouvel aperçu.
+Le plan expire après cinq minutes et est consommé dès que le script
+d’application est exécuté. Le complément compare, document par document, le
+nombre de créations et les ensembles d’identifiants modifiés ou supprimés avant
+de valider. Revit n’a pas de transaction multidocument : les autres documents
+sont validés d’abord, par titre puis chemin, puis le document actif ; un échec après une
+première validation donne `PARTIAL_APPLY`. Les documents ouverts par `Open`
+restent en lecture seule (`OPENED_DOCUMENT_CHANGED`). Les deux commandes
+s’exécutent sans confirmation dans Revit. L’application valide la modification
+en mémoire ; l’enregistrement des fichiers reste une action de l’utilisateur.
 
 Utiliser un script déterministe et autonome. Les directives `#load` et `#r`
 sont refusées en écriture. Une annulation de groupe imbriqué rend le suivi des
@@ -148,6 +157,25 @@ de test dans la même session pour couvrir deux documents. Définir
 `Dreamsign_MCP_*.rvt` enregistré et **fermé** dans Revit pour vérifier qu’`Open`
 le lit, le referme, et qu’une écriture dans ce fichier en mode lecture échoue
 avec `WRITE_IN_READ_MODE`.
+
+Pour l’écriture multidocument, ouvrir dans la même session un second projet de
+test enregistré `Dreamsign_MCP_*` (jamais un projet réel) et définir
+`DREAMSIGN_REVIT_SECOND_DOCUMENT` avec son titre exact. Le projet actif doit
+contenir au moins un mur. `CodeModeCopiesAWallIntoAnotherOpenDocument` copie ce
+mur dans le second projet par `--preview`/`--apply`, vérifie que `changes` ne
+liste que le second document (`created` ≥ 1) et qu’un plan antérieur devient
+`PLAN_STALE`, puis supprime les éléments copiés de la même façon. Avec
+`DREAMSIGN_REVIT_OPEN_FILE`, une écriture dans un fichier ouvert par `Open`
+doit aussi échouer en `--preview` avec `OPENED_DOCUMENT_CHANGED`.
+
+Vérification manuelle équivalente : remplacer le titre dans
+[validation/copy-wall-to-second-document.csx](validation/copy-wall-to-second-document.csx),
+lancer `status`, puis `run copy-wall-to-second-document.csx --preview`. Résultat
+attendu : `success:true`, `changes_applied:false` et `changes` réduit au second
+projet, `active:false`, `created` ≥ 1 ; le projet actif est absent. Lancer
+ensuite `--apply PLAN_ID` : `changes_applied:true` et mur visible dans le second
+projet ; relancer le même `--apply` doit renvoyer `PLAN_NOT_FOUND`.
+Supprimer le mur copié par un script prévisualisé puis appliqué, sans enregistrer.
 
 Ces tests vérifient l’annulation de l’aperçu d’une surface de volume, puis
 créent par `--preview`/`--apply` un niveau temporaire et le suppriment de la même

@@ -16,6 +16,12 @@ Contrôles de cette branche : tests hors Revit réussis, formatage vérifié et
 complément compilé contre Revit 2027. Les tests natifs (`LiveRevitTests`) n’ont
 pas été exécutés sur la 0.8.0 et aucun installateur 0.8.0 n’est construit ni publié.
 
+La branche `feature/multi-document` (0.9.0, non publiée) ajoute le Code Mode
+multidocument décrit dans [la conception](design/multi-document.md) : phase 1
+(lecture) validée dans Revit, phase 2 (écriture dans tous les documents ouverts
+de la session, rapport `changes` par document, `PARTIAL_APPLY`) implémentée et
+testée hors Revit. La phase 3 (familles et enregistrements) reste à faire.
+
 - La [version stable 0.7.0](https://github.com/Dreamsigner/Dreamsign_Revit_MCP/releases/tag/v0.7.0)
   reste la dernière publiée. Elle contient encore le serveur MCP.
 - Le helper `CreateMassSurface` crée une [surface de volume chargeable](DEVELOPMENT.md#créer-une-surface-de-volume-chargeable)
@@ -61,6 +67,8 @@ Ne pas publier de chemins personnels, modèles, reçus ou journaux privés.
 ## Points encore ouverts
 
 - Qualification native de la 0.8.0 et construction de son installateur.
+- Test natif de la phase 2 de la 0.9.0 (copie d’un mur entre deux projets de
+  test, voir [les tests natifs](DEVELOPMENT.md#tests-natifs)).
 - Entrées MCP `dreamsign_revit` écrites par `connect` jusqu’à la 0.7.0 dans les
   configurations de Codex, Claude Desktop ou Cursor : la 0.8.0 ne les retire pas
   et elles échouent au démarrage (`Unknown command: serve`). Les supprimer à la main.

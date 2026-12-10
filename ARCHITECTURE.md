@@ -64,19 +64,22 @@ the Revit thread and 150 s client timeout. No request is replayed after a timeou
 
 - Every script runs inside a transaction group. `read` and `preview` always roll
   it back; a model change in `read` mode fails with `WRITE_IN_READ_MODE`.
-- `preview` records created, modified and deleted elements and returns a plan
-  bound to the script hash, document token, revision and active view. Plans
-  expire after five minutes and can be applied once.
-- `apply` replays the same script, compares its effects with the plan, and
-  assimilates the group only if they match.
+- `preview` records created, modified and deleted elements per document and
+  returns a plan bound to the script hash, the active document token, revision
+  and view, and the set of documents open in the session with their revisions.
+  Plans expire after five minutes and can be applied once.
+- `apply` replays the same script, compares its effects with the plan document by
+  document, and assimilates the groups only if they all match: other documents
+  first, by title then path, then the active one. A failure after a first commit is
+  reported as `PARTIAL_APPLY`.
 - Scripts read every open document of the session (`Docs`, `DocByTitle`) and can
   open a `.rvt`/`.rfa` file in the background (`Open`). `ScriptDocumentScope`
-  wraps every other editable document in a transaction group that is always
-  rolled back and closes script-opened documents without saving, even after an
-  error or timeout. A change to one of them fails with `WRITE_IN_READ_MODE` in
-  read mode and `FOREIGN_DOCUMENT_CHANGED` (undone) in preview and apply. A
-  document the host could not guard keeps the unrecoverable
-  `FOREIGN_DOCUMENT_CHANGED` report. Revit warnings are returned, never shown.
+  wraps every other editable document in a transaction group, rolled back unless
+  an apply assimilates it, and closes script-opened documents without saving,
+  even after an error or timeout. Script-opened documents are read-only
+  (`OPENED_DOCUMENT_CHANGED` in preview and apply). A document the host could not
+  frame keeps the unrecoverable `FOREIGN_DOCUMENT_CHANGED` report. Revit warnings
+  are returned, never shown.
 - `ScriptPolicy.DeniedSymbols` rejects at compile time APIs that show UI, save,
   close or open documents, start processes or block the thread. `await` is rejected.
 

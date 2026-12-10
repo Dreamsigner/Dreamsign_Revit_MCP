@@ -5,10 +5,14 @@
 ### Ajouts
 - Lecture multidocument : `Docs` (documents ouverts de la session Revit, sans les liens), `DocByTitle(titre)` (erreur explicite si le titre est absent ou ambigu) et `Open(chemin)`, qui renvoie le document ouvert correspondant ou ouvre en arrière-plan un `.rvt`/`.rfa` existant, puis le ferme sans enregistrer en fin de script, y compris après une erreur ou un dépassement de délai. Un fichier partagé est détaché du central. `Doc` reste le document actif.
 - `status` liste jusqu’à 50 documents ouverts (titre, chemin, actif, famille).
+- Écriture multidocument : `--preview` et `--apply` peuvent modifier tous les documents ouverts dans l’interface Revit, par exemple pour copier des éléments d’un projet à l’autre avec `ElementTransformUtils.CopyElements`. Chaque document est encadré par un groupe de transactions ; l’application compare les effets document par document et ne valide rien en cas d’écart.
+- Nouveau code `PARTIAL_APPLY` si Revit valide certains documents seulement (statut de chaque document dans `documents`), et `OPENED_DOCUMENT_CHANGED` pour une écriture dans un document ouvert par `Open`, qui reste en lecture seule.
 
 ### Changements
 - Le mode lecture annule et refuse (`WRITE_IN_READ_MODE`) toute modification d’un document de la session ou ouvert par le script, et plus seulement du document actif.
-- En `--preview` et `--apply`, une écriture dans un autre document est désormais annulée ; elle reste refusée par `FOREIGN_DOCUMENT_CHANGED`, avec `changes_applied: false`. L’écriture multidocument est prévue dans une version ultérieure.
+- `changes` devient une liste : un objet par document modifié (`document`, `path`, `active`, compteurs et identifiants). Les documents sans changement n’y figurent pas.
+- Le plan d’application est aussi lié à l’ensemble des documents ouverts de la session et à leurs révisions : un document modifié, fermé ou ouvert entre l’aperçu et l’application donne `PLAN_STALE`.
+- `FOREIGN_DOCUMENT_CHANGED` ne concerne plus qu’un document que le complément n’a pas pu encadrer, par exemple créé pendant le script ; ses modifications ne sont pas annulées.
 - Nouveau code `DOCUMENT_NOT_CLOSED` si un document ouvert par `Open` ne peut pas être refermé.
 - La ligne de commande exige un complément 0.9.0 ou plus récent (`UPGRADE_REQUIRED` sinon).
 

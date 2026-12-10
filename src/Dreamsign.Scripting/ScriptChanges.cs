@@ -15,6 +15,7 @@ public sealed class ScriptChanges
     public int Modified => modified.Count;
     public int Deleted => deleted.Count;
     public bool HasChanges => Created > 0 || Modified > 0 || Deleted > 0;
+    public bool HasInputs => inputs.Count > 0;
 
     public void Record(IEnumerable<long> added, IEnumerable<long> changed, IEnumerable<long> removed)
     {
